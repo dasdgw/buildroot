@@ -15,4 +15,4 @@ Some tips:
 * To build CMake-based projects, use the "cmake" alias
 
 EOF
-SDK_PATH=$(dirname $(realpath "${BASH_SOURCE[0]}"))
+SDK_PATH=$(dirname $(realpath "${BASH_SOURCE[0]:-$0}"))
