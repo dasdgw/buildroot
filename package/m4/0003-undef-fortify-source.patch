@@ -1,0 +1,76 @@
+--- a/lib/config.hin
++++ b/lib/config.hin
+@@ -96,6 +96,7 @@
+ /* Enable compile-time and run-time bounds-checking, and some warnings,
+       without upsetting newer glibc. */
+    #if defined __OPTIMIZE__ && __OPTIMIZE__
++#undef _FORTIFY_SOURCE
+    # define _FORTIFY_SOURCE 2
+    #endif
+   
+@@ -611,6 +612,9 @@
+ /* Define to 1 if you have the declaration of `sigaltstack', and to 0 if you
+    don't. */
+ #undef HAVE_DECL_SIGALTSTACK
++#ifndef HAVE_DECL_SIGALTSTACK
++#define HAVE_DECL_SIGALTSTACK 0
++#endif
+ 
+ /* Define to 1 if you have the declaration of `sleep', and to 0 if you don't.
+    */
+@@ -800,6 +804,9 @@
+ 
+ /* Define if you have the libsigsegv library. */
+ #undef HAVE_LIBSIGSEGV
++#ifndef HAVE_LIBSIGSEGV
++#define HAVE_LIBSIGSEGV 0
++#endif
+ 
+ /* Define to 1 if you have the <limits.h> header file. */
+ #undef HAVE_LIMITS_H
+@@ -955,6 +962,9 @@
+ 
+ /* Define to 1 if you have the `sigaltstack' function. */
+ #undef HAVE_SIGALTSTACK
++#ifndef HAVE_SIGALTSTACK
++#define HAVE_SIGALTSTACK 0
++#endif
+ 
+ /* Define to 1 if the system has the type `siginfo_t'. */
+ #undef HAVE_SIGINFO_T
+@@ -994,9 +1004,15 @@
+ /* Define to 1 if extending the stack slightly past the limit causes a SIGSEGV
+    which can be handled on an alternate stack established with sigaltstack. */
+ #undef HAVE_STACK_OVERFLOW_HANDLING
++#ifndef HAVE_STACK_OVERFLOW_HANDLING
++#define HAVE_STACK_OVERFLOW_HANDLING 0
++#endif
+ 
+ /* Define to 1 if the system has the type `stack_t'. */
+ #undef HAVE_STACK_T
++#ifndef HAVE_STACK_T
++#define HAVE_STACK_T 0
++#endif
+ 
+ /* Define to 1 if you have the <stdint.h> header file. */
+ #undef HAVE_STDINT_H
+@@ -1085,6 +1101,9 @@
+ 
+ /* Define to 1 if you have the <ucontext.h> header file. */
+ #undef HAVE_UCONTEXT_H
++#ifndef HAVE_UCONTEXT_H
++#define HAVE_UCONTEXT_H 0
++#endif
+ 
+ /* Define to 1 if you have the <unistd.h> header file. */
+ #undef HAVE_UNISTD_H
+@@ -1160,6 +1179,9 @@
+    Interface (XSI) option and is a standardized way to implement a SEGV-based
+    stack overflow detection heuristic. */
+ #undef HAVE_XSI_STACK_OVERFLOW_HEURISTIC
++#ifndef HAVE_XSI_STACK_OVERFLOW_HEURISTIC
++#define HAVE_XSI_STACK_OVERFLOW_HEURISTIC 0
++#endif
+ 
+ /* Define to 1 if the system has the type `_Bool'. */
+ #undef HAVE__BOOL

@@ -1,0 +1,10 @@
+--- a/libfakeroot.c
++++ b/libfakeroot.c
+@@ -96,6 +96,7 @@
+ */
+ #ifdef STAT64_SUPPORT
+ #define INT_STRUCT_STAT struct stat64
++#define _STAT_VER 1
+ #define INT_NEXT_STAT(a,b) NEXT_STAT64(_STAT_VER,a,b)
+ #define INT_NEXT_LSTAT(a,b) NEXT_LSTAT64(_STAT_VER,a,b)
+ #define INT_NEXT_FSTAT(a,b) NEXT_FSTAT64(_STAT_VER,a,b)
