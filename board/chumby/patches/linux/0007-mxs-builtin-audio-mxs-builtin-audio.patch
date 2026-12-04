@@ -1,0 +1,91 @@
+From cdc0bb4f9dbd36925d3c2cf585520562cc2687e0 Mon Sep 17 00:00:00 2001
+From: "Michal Ulianko michal.ulianko@gmail.com" <michal.ulianko@gmail.com>
+Date: Fri, 4 Dec 2026 21:27:13 +0100
+Subject: [PATCH 05/15] mxs-builtin-audio: mxs-builtin-audio
+
+Vendored from xaelsouth/buildroot branch feature/imx23,
+board/freescale/common/patches/linux/6.6.143/0005-mxs-builtin-audio.patch.
+Part of the mxs-builtin-audio series for the i.MX233 built-in codec.
+
+Signed-off-by: Michal Ulianko <michal.ulianko@gmail.com>
+---
+ arch/arm/boot/dts/nxp/mxs/imx23-audio.dtsi    | 42 +++++++++++++++++++
+ arch/arm/boot/dts/nxp/mxs/imx23-evk.dts       |  2 +
+ arch/arm/boot/dts/nxp/mxs/imx23-olinuxino.dts |  1 +
+ 3 files changed, 45 insertions(+)
+ create mode 100644 arch/arm/boot/dts/nxp/mxs/imx23-audio.dtsi
+
+diff --git a/arch/arm/boot/dts/nxp/mxs/imx23-audio.dtsi b/arch/arm/boot/dts/nxp/mxs/imx23-audio.dtsi
+new file mode 100644
+index 000000000..a887158af
+--- /dev/null
++++ b/arch/arm/boot/dts/nxp/mxs/imx23-audio.dtsi
+@@ -0,0 +1,42 @@
++// SPDX-License-Identifier: GPL-2.0+
++//
++// Author: Michal Ulianko <michal.ulianko@gmail.com>
++
++// DTS for i.MX233 built-in codec ALSA Soc Audio driver
++
++/ {
++	codec_dai: mxs-builtin-codec {
++		#sound-dai-cells = <0>;
++		compatible = "fsl,mxs-builtin-codec";
++		reg = <0x80048000 0x2000>, <0x8004c000 0x2000>;
++		reg-names = "audioout", "audioin";
++		clocks = <&clks 31>;
++		clock-names = "filt";
++	};
++
++	cpu_dai: mxs-builtin-cpu-dai {
++		#sound-dai-cells = <0>;
++		compatible = "fsl,mxs-builtin-cpu-dai";
++		reg = <0x80048000 0x2000>, <0x8004c000 0x2000>;
++		reg-names = "audioout", "audioin";
++		interrupts = <8 6 4>;
++		dmas = <&dma_apbx 0>, <&dma_apbx 1>;
++		dma-names = "rx", "tx";
++	};
++
++	sound-mxs-builtin-audio {
++		compatible = "simple-audio-card";
++		simple-audio-card,name = "mxs-builtin-audio";
++		simple-audio-card,format = "left_j";
++		simple-audio-card,bitclock-master = <&sndcodec>;
++		simple-audio-card,frame-master = <&sndcodec>;
++
++		sndcpu: simple-audio-card,cpu {
++			sound-dai = <&cpu_dai>;
++		};
++
++		sndcodec: simple-audio-card,codec {
++			sound-dai = <&codec_dai>;
++		};
++	};
++};
+diff --git a/arch/arm/boot/dts/nxp/mxs/imx23-evk.dts b/arch/arm/boot/dts/nxp/mxs/imx23-evk.dts
+index 3b609d987..05dc029d5 100644
+--- a/arch/arm/boot/dts/nxp/mxs/imx23-evk.dts
++++ b/arch/arm/boot/dts/nxp/mxs/imx23-evk.dts
+@@ -3,7 +3,9 @@
+ // Copyright 2012 Freescale Semiconductor, Inc.
+ 
+ /dts-v1/;
++#include <dt-bindings/gpio/gpio.h>
+ #include "imx23.dtsi"
++#include "imx23-audio.dtsi"
+ 
+ / {
+ 	model = "Freescale i.MX23 Evaluation Kit";
+diff --git a/arch/arm/boot/dts/nxp/mxs/imx23-olinuxino.dts b/arch/arm/boot/dts/nxp/mxs/imx23-olinuxino.dts
+index 229e727b2..3d9f65f3e 100644
+--- a/arch/arm/boot/dts/nxp/mxs/imx23-olinuxino.dts
++++ b/arch/arm/boot/dts/nxp/mxs/imx23-olinuxino.dts
+@@ -8,6 +8,7 @@
+ /dts-v1/;
+ #include <dt-bindings/gpio/gpio.h>
+ #include "imx23.dtsi"
++#include "imx23-audio.dtsi"
+ 
+ / {
+ 	model = "i.MX23 Olinuxino Low Cost Board";

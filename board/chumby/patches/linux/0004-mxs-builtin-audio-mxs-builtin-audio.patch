@@ -1,0 +1,43 @@
+From 31b82eb3243db44e3e60e55587b15271b4a507ef Mon Sep 17 00:00:00 2001
+From: "xael.south xael.south@yandex.com" <xael.south@yandex.com>
+Date: Fri, 4 Dec 2026 21:27:12 +0100
+Subject: [PATCH 02/15] mxs-builtin-audio: mxs-builtin-audio
+
+Vendored from xaelsouth/buildroot branch feature/imx23,
+board/freescale/common/patches/linux/6.6.143/0002-mxs-builtin-audio.patch.
+Part of the mxs-builtin-audio series for the i.MX233 built-in codec.
+
+Signed-off-by: xael.south <xael.south@yandex.com>
+---
+ drivers/rtc/rtc-stmp3xxx.c | 11 +++++++++++
+ 1 file changed, 11 insertions(+)
+
+diff --git a/drivers/rtc/rtc-stmp3xxx.c b/drivers/rtc/rtc-stmp3xxx.c
+index 3323931d3..6a3bf69cf 100644
+--- a/drivers/rtc/rtc-stmp3xxx.c
++++ b/drivers/rtc/rtc-stmp3xxx.c
+@@ -339,6 +339,15 @@ static int stmp3xxx_rtc_nvram_write(void *priv, unsigned int offset,
+ 	return 0;
+ }
+ 
++/* HACK: Needed only by mxs-builtin audio driver. */
++static void __iomem *rtc_data_io = (void __iomem *)0x8005c000;
++
++void stmp3xxx_nvmem_write(u32 val, unsigned int offset)
++{
++	writel(val, rtc_data_io + offset);
++}
++EXPORT_SYMBOL(stmp3xxx_nvmem_write);
++
+ static int stmp3xxx_rtc_probe(struct platform_device *pdev)
+ {
+ 	struct stmp3xxx_rtc_data *rtc_data;
+@@ -488,6 +497,8 @@ static int stmp3xxx_rtc_probe(struct platform_device *pdev)
+ 	if (err)
+ 		return err;
+ 
++	rtc_data_io = rtc_data->io;
++
+ 	stmp3xxx_wdt_register(pdev);
+ 	return 0;
+ }

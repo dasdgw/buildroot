@@ -1,0 +1,95 @@
+From caafb16b1b9597e51b64f49d1f8094be2c8ba345 Mon Sep 17 00:00:00 2001
+From: "Michal Ulianko michal.ulianko@gmail.com" <michal.ulianko@gmail.com>
+Date: Fri, 4 Dec 2026 21:27:13 +0100
+Subject: [PATCH 04/15] mxs-builtin-audio: mxs-builtin-audio
+
+Vendored from xaelsouth/buildroot branch feature/imx23,
+board/freescale/common/patches/linux/6.6.143/0004-mxs-builtin-audio.patch.
+Part of the mxs-builtin-audio series for the i.MX233 built-in codec.
+
+Signed-off-by: Michal Ulianko <michal.ulianko@gmail.com>
+---
+ sound/soc/codecs/Kconfig  | 6 ++++++
+ sound/soc/codecs/Makefile | 3 +++
+ sound/soc/mxs/Kconfig     | 9 +++++++++
+ sound/soc/mxs/Makefile    | 7 +++++++
+ 4 files changed, 25 insertions(+)
+
+diff --git a/sound/soc/codecs/Kconfig b/sound/soc/codecs/Kconfig
+index 6d105a23c..a5aab6096 100644
+--- a/sound/soc/codecs/Kconfig
++++ b/sound/soc/codecs/Kconfig
+@@ -335,6 +335,7 @@ config SND_SOC_ALL_CODECS
+ 	imply SND_SOC_WSA883X
+ 	imply SND_SOC_WSA884X
+ 	imply SND_SOC_ZL38060
++	imply SND_SOC_MXS_BUILTIN_CODEC
+ 	help
+ 	  Normally ASoC codec drivers are only built if a machine driver which
+ 	  uses them is also built since they are only usable with a machine
+@@ -346,6 +347,11 @@ config SND_SOC_ALL_CODECS
+ 
+ 	  If unsure select "N".
+ 
++config SND_SOC_MXS_BUILTIN_CODEC
++	tristate
++	default y if SND_MXS_SOC_BUILTIN=y
++	default m if SND_MXS_SOC_BUILTIN=m
++
+ config SND_SOC_88PM860X
+ 	tristate
+ 	depends on MFD_88PM860X
+diff --git a/sound/soc/codecs/Makefile b/sound/soc/codecs/Makefile
+index a87e56938..b04fb2ba5 100644
+--- a/sound/soc/codecs/Makefile
++++ b/sound/soc/codecs/Makefile
+@@ -372,6 +372,8 @@ snd-soc-wsa881x-objs := wsa881x.o
+ snd-soc-wsa883x-objs := wsa883x.o
+ snd-soc-wsa884x-objs := wsa884x.o
+ snd-soc-zl38060-objs := zl38060.o
++snd-soc-mxs-builtin-codec-objs := mxs-builtin-codec.o
++
+ # Amp
+ snd-soc-max9877-objs := max9877.o
+ snd-soc-max98504-objs := max98504.o
+@@ -758,6 +760,7 @@ obj-$(CONFIG_SND_SOC_WSA881X)	+= snd-soc-wsa881x.o
+ obj-$(CONFIG_SND_SOC_WSA883X)	+= snd-soc-wsa883x.o
+ obj-$(CONFIG_SND_SOC_WSA884X)	+= snd-soc-wsa884x.o
+ obj-$(CONFIG_SND_SOC_ZL38060)	+= snd-soc-zl38060.o
++obj-$(CONFIG_SND_SOC_MXS_BUILTIN_CODEC)	+= snd-soc-mxs-builtin-codec.o
+ 
+ # Amp
+ obj-$(CONFIG_SND_SOC_MAX9877)	+= snd-soc-max9877.o
+diff --git a/sound/soc/mxs/Kconfig b/sound/soc/mxs/Kconfig
+index 402ef1ee7..920c82461 100644
+--- a/sound/soc/mxs/Kconfig
++++ b/sound/soc/mxs/Kconfig
+@@ -19,4 +19,13 @@ config SND_SOC_MXS_SGTL5000
+ 	  Say Y if you want to add support for SoC audio on an MXS board with
+ 	  a sgtl5000 codec.
+ 
++config SND_MXS_SOC_BUILTIN
++	tristate "SoC Audio for Freescale i.MX23 built-in codec"
++	depends on ARCH_MXS
++	select SND_SOC_GENERIC_DMAENGINE_PCM
++	select SND_SOC_MXS_BUILTIN_CODEC
++	help
++	  Say Y or M if you want to add support for codecs attached to
++	  the MXS DAC interface.
++
+ endif	# SND_MXS_SOC
+diff --git a/sound/soc/mxs/Makefile b/sound/soc/mxs/Makefile
+index ab0a9a553..089be7da2 100644
+--- a/sound/soc/mxs/Makefile
++++ b/sound/soc/mxs/Makefile
+@@ -9,3 +9,10 @@ obj-$(CONFIG_SND_MXS_SOC) += snd-soc-mxs.o snd-soc-mxs-pcm.o
+ snd-soc-mxs-sgtl5000-objs := mxs-sgtl5000.o
+ 
+ obj-$(CONFIG_SND_SOC_MXS_SGTL5000) += snd-soc-mxs-sgtl5000.o
++
++# i.MX23 built-in audio Machine and Platform support
++snd-soc-mxs-builtin-pcm-objs := mxs-builtin-pcm.o
++snd-soc-mxs-builtin-dai-objs := mxs-builtin-dai.o
++
++obj-$(CONFIG_SND_MXS_SOC_BUILTIN) += snd-soc-mxs-builtin-pcm.o
++obj-$(CONFIG_SND_MXS_SOC_BUILTIN) += snd-soc-mxs-builtin-dai.o
