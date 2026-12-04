@@ -1,5 +1,9 @@
 # AGENTS.md
 
+## Project
+
+This is a fork of Buildroot for the Chumby Falcon. Build with `chumby_defconfig`.
+
 ## Agent skills
 
 ### Issue tracker
