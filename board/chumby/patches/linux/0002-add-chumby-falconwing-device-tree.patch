@@ -25,7 +25,7 @@ new file mode 100644
 index 0000000..0719fad
 --- /dev/null
 +++ b/arch/arm/boot/dts/nxp/mxs/imx23-chumby.dts
-@@ -0,0 +1,258 @@
+@@ -0,0 +1,290 @@
 +// SPDX-License-Identifier: GPL-2.0+
 +//
 +// Copyright 2012 Freescale Semiconductor, Inc.
@@ -44,10 +44,10 @@ index 0000000..0719fad
 +//PWM2 - BACKLIGHT             - gpio1.28
 +//PWM3 - ACCEL INT / OSC TO FM - gpio1.29 - active high?
 +//PWM4 - CHUMBY BEND
-+//AUART1_TX - J8 - HUB RESET   - gpio0.29 - active low pullup high
-+//AUART1_CTS - G7 - USB PWRENA - gpio0.26 - active low
++//AUART1_TX - J8 - HUB RESET   - gpio0.29 - held high (out of reset) by hub_nreset_hog below
++//AUART1_CTS - G7 - USB PWRENA - gpio0.26 - driven high by reg_usb0_vbus below (barebox: "USB power (active high)")
 +//AUART1_RTS - H7 - LCD DET    - gpio0.27 - LCD pin 11 is NC, so - input?
-+//gpio1 18 - lcd reset  - active low pulled down
++//gpio1 18 - lcd reset  - held high (LCD out of reset) by lcd_reset_hog below
 +//gpio1 23 - lcd enable - active high pulled down
 +
 +/dts-v1/;
@@ -132,8 +132,9 @@ index 0000000..0719fad
 +						MX23_PAD_LCD_RESET__GPIO_1_18
 +						MX23_PAD_GPMI_D08__GPIO_0_8 /* CPU AUD ENA */
 +					>;
-+					gpio-hog;
-+					output-high;
++					/* mux-only group: in 6.6 a gpio-hog/output-high here is
++					 * inert (see the hog children under &gpio0/&gpio1 at the
++					 * end of this file); pad mux and electrical settings stay. */
 +					fsl,drive-strength = <MXS_DRIVE_4mA>;
 +					fsl,voltage = <MXS_VOLTAGE_HIGH>;
 +					//fsl,pull-up = <MXS_PULL_DISABLE>;
@@ -270,11 +271,26 @@ index 0000000..0719fad
 +};
 +
 +/*
-+ * Enable the speaker amplifier (CPU AUD ENA, gpio0.8, active-low shutdown).
-+ * The hog under &gpio0 is what actually drives the line: in 6.6 the gpio-hog
-+ * property is only honored for children of the gpio controller node (see
-+ * of_gpiochip_scan_gpios in drivers/gpio/gpiolib-of.c). The hog_pins_a group
-+ * above muxes the pad to GPIO but its output-high is inert.
++ * Hold the board's control lines in their intended states.
++ *
++ * In 6.6 the gpio-hog property is only honored for children of the gpio
++ * controller node (see of_gpiochip_scan_gpios in drivers/gpio/gpiolib-of.c);
++ * a gpio-hog inside a pinctrl group like hog_pins_a above is mux-only and its
++ * output-high never takes effect. Every line that must be held in a known
++ * state therefore gets a real hog child under &gpio0/&gpio1 here; hog_pins_a
++ * only muxes the pads to GPIO.
++ *
++ * Intended states per barebox arch/arm/boards/chumby_falconwing/falconwing.c
++ * (and the working 5.16 device tree, whose hog did drive these lines high):
++ * - CPU AUD ENA (gpio0.8): high enables the speaker amplifier (shutdown is
++ *   active-low).
++ * - USB hub nreset (gpio0.29): high brings the hub out of reset.
++ * - LCD reset (gpio1.18): high takes the display out of reset.
++ * - USB hub PWRENA (gpio0.26) is deliberately NOT hogged: the line is owned
++ *   by the reg_usb0_vbus fixed regulator above, which drives it high when
++ *   usb0 probes in host mode - the same end state barebox reaches in
++ *   falconwing_init_usb(). A hog here would fight the regulator's gpio
++ *   request and break USB host.
 + */
 +&gpio0 {
 +	amp_en_hog: amp-en-hog {
@@ -282,6 +298,22 @@ index 0000000..0719fad
 +		gpios = <8 GPIO_ACTIVE_HIGH>;
 +		output-high;
 +		line-name = "cpu-aud-ena";
++	};
++
++	hub_nreset_hog: hub-nreset-hog {
++		gpio-hog;
++		gpios = <29 GPIO_ACTIVE_HIGH>;
++		output-high;
++		line-name = "usb-hub-nreset";
++	};
++};
++
++&gpio1 {
++	lcd_reset_hog: lcd-reset-hog {
++		gpio-hog;
++		gpios = <18 GPIO_ACTIVE_HIGH>;
++		output-high;
++		line-name = "lcd-reset";
 +	};
 +};
 -- 
