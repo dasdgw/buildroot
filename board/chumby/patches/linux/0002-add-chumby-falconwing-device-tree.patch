@@ -1,31 +1,29 @@
 From 2830bc0724039c2dc8020fad7117b222f5fa9325 Mon Sep 17 00:00:00 2001
 From: dasdgw <michifrank2@gmx.de>
 Date: Fri, 28 Jan 2022 13:30:21 +0100
-Subject: [PATCH 2/2] add chumby falconwing device tree
+Subject: [PATCH] add chumby falconwing device tree
+
+Re-pathed for Linux 6.6: the i.MX23 device trees live under
+arch/arm/boot/dts/nxp/mxs/ in 6.6.
 
 ---
- arch/arm/boot/dts/Makefile         |   1 +
- arch/arm/boot/dts/imx23-chumby.dts | 263 +++++++++++++++++++++++++++++
+ arch/arm/boot/dts/nxp/mxs/Makefile         | 1 +
+ arch/arm/boot/dts/nxp/mxs/imx23-chumby.dts | 263 +++++++++++++++++++++++++++++
  2 files changed, 264 insertions(+)
- create mode 100644 arch/arm/boot/dts/imx23-chumby.dts
 
-diff --git a/arch/arm/boot/dts/Makefile b/arch/arm/boot/dts/Makefile
-index 0de64f237..1a6ade647 100644
---- a/arch/arm/boot/dts/Makefile
-+++ b/arch/arm/boot/dts/Makefile
-@@ -744,6 +744,7 @@ dtb-$(CONFIG_SOC_VF610) += \
- 	vf610-zii-ssmb-dtu.dtb \
- 	vf610-zii-ssmb-spu3.dtb
+diff --git a/arch/arm/boot/dts/nxp/mxs/Makefile b/arch/arm/boot/dts/nxp/mxs/Makefile
+@@ -1,5 +1,6 @@
+ # SPDX-License-Identifier: GPL-2.0
  dtb-$(CONFIG_ARCH_MXS) += \
 +	imx23-chumby.dtb \
  	imx23-evk.dtb \
  	imx23-olinuxino.dtb \
  	imx23-sansa.dtb \
-diff --git a/arch/arm/boot/dts/imx23-chumby.dts b/arch/arm/boot/dts/imx23-chumby.dts
+diff --git a/arch/arm/boot/dts/nxp/mxs/imx23-chumby.dts b/arch/arm/boot/dts/nxp/mxs/imx23-chumby.dts
 new file mode 100644
 index 000000000..54ec54fa0
 --- /dev/null
-+++ b/arch/arm/boot/dts/imx23-chumby.dts
++++ b/arch/arm/boot/dts/nxp/mxs/imx23-chumby.dts
 @@ -0,0 +1,263 @@
 +// SPDX-License-Identifier: GPL-2.0+
 +//
