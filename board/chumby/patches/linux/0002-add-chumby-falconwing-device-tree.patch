@@ -1,12 +1,12 @@
-From 096663173dde73ef4f500ca8797f991d0971fc3f Mon Sep 17 00:00:00 2001
+From d78f89edf1c44516de46709d77b706ef789eb0e1 Mon Sep 17 00:00:00 2001
 From: dasdgw <michifrank2@gmx.de>
-Date: Fri, 4 Dec 2026 21:33:13 +0100
+Date: Fri, 4 Dec 2026 22:05:54 +0100
 Subject: [PATCH] add chumby falconwing device tree
 
 ---
  arch/arm/boot/dts/nxp/mxs/Makefile         |   1 +
- arch/arm/boot/dts/nxp/mxs/imx23-chumby.dts | 239 +++++++++++++++++++++
- 2 files changed, 240 insertions(+)
+ arch/arm/boot/dts/nxp/mxs/imx23-chumby.dts | 258 +++++++++++++++++++++
+ 2 files changed, 259 insertions(+)
  create mode 100644 arch/arm/boot/dts/nxp/mxs/imx23-chumby.dts
 
 diff --git a/arch/arm/boot/dts/nxp/mxs/Makefile b/arch/arm/boot/dts/nxp/mxs/Makefile
@@ -22,10 +22,10 @@ index a430d04..0d992de 100644
  	imx23-sansa.dtb \
 diff --git a/arch/arm/boot/dts/nxp/mxs/imx23-chumby.dts b/arch/arm/boot/dts/nxp/mxs/imx23-chumby.dts
 new file mode 100644
-index 0000000..c4ceebe
+index 0000000..0719fad
 --- /dev/null
 +++ b/arch/arm/boot/dts/nxp/mxs/imx23-chumby.dts
-@@ -0,0 +1,239 @@
+@@ -0,0 +1,258 @@
 +// SPDX-License-Identifier: GPL-2.0+
 +//
 +// Copyright 2012 Freescale Semiconductor, Inc.
@@ -34,6 +34,7 @@ index 0000000..c4ceebe
 +//chumby schematic datapoints
 +//B3 - pswitch (reboot input?)
 +//GMPI_D08 - CPU AUD ENA       - gpio0.8 - sound amp shutdown active low
++//					  (driven high by amp_en_hog below)
 +//GPMI_D11 - Headphone Detect  - gpio0.11
 +//GPMI_D12 - Local 5V On       - gpio0.12
 +//GPMI_D14 - CP to HOST UART   - gpio0.14
@@ -50,6 +51,7 @@ index 0000000..c4ceebe
 +//gpio1 23 - lcd enable - active high pulled down
 +
 +/dts-v1/;
++#include <dt-bindings/gpio/gpio.h>
 +#include "imx23.dtsi"
 +#include "imx23-audio.dtsi"
 +
@@ -128,6 +130,7 @@ index 0000000..c4ceebe
 +						MX23_PAD_AUART1_CTS__GPIO_0_26 /* Hub pwr */
 +						MX23_PAD_AUART1_TX__GPIO_0_29 /* Hub nreset */
 +						MX23_PAD_LCD_RESET__GPIO_1_18
++						MX23_PAD_GPMI_D08__GPIO_0_8 /* CPU AUD ENA */
 +					>;
 +					gpio-hog;
 +					output-high;
@@ -265,3 +268,22 @@ index 0000000..c4ceebe
 +	};
 +
 +};
++
++/*
++ * Enable the speaker amplifier (CPU AUD ENA, gpio0.8, active-low shutdown).
++ * The hog under &gpio0 is what actually drives the line: in 6.6 the gpio-hog
++ * property is only honored for children of the gpio controller node (see
++ * of_gpiochip_scan_gpios in drivers/gpio/gpiolib-of.c). The hog_pins_a group
++ * above muxes the pad to GPIO but its output-high is inert.
++ */
++&gpio0 {
++	amp_en_hog: amp-en-hog {
++		gpio-hog;
++		gpios = <8 GPIO_ACTIVE_HIGH>;
++		output-high;
++		line-name = "cpu-aud-ena";
++	};
++};
+-- 
+2.43.0
+
