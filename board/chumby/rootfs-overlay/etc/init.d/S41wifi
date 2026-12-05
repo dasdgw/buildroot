@@ -36,8 +36,11 @@ start_wifi() {
 
 case "$1" in
   start)
-    if [ ! -f $WPA_CONF ] || grep -q CHANGEME $WPA_CONF; then
-        echo "wifi: $WPA_CONF not provisioned (edit it, rebuild); skipping"
+    if [ ! -f $WPA_CONF ]; then
+        echo "wifi: $WPA_CONF not found (copy .example and provision); skipping"
+        exit 0
+    elif grep -q CHANGEME $WPA_CONF; then
+        echo "wifi: $WPA_CONF still has CHANGEME placeholders; skipping"
         exit 0
     fi
     printf "Starting wifi (background): "
