@@ -1,4 +1,5 @@
-# WiFi configuration for the Chumby One (Ralink RT5370 on USB, wlan0).
+# WiFi configuration for the Chumby One (Ralink RT2573 USB dongle,
+# 148f:2573, rt73usb driver, firmware /lib/firmware/rt73.bin, wlan0).
 #
 # This is a template. To provision WiFi credentials:
 #   1. Copy this file to wpa_supplicant.conf (same directory)
