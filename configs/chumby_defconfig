@@ -11,7 +11,7 @@ BR2_ROOTFS_DEVICE_CREATION_DYNAMIC_MDEV=y
 BR2_TARGET_GENERIC_ROOT_PASSWD="root"
 BR2_SYSTEM_DHCP="eth0"
 
-BR2_ROOTFS_POST_IMAGE_SCRIPT="board/freescale/common/mxs/post-image.sh"
+BR2_ROOTFS_POST_IMAGE_SCRIPT="board/chumby/post-image.sh"
 
 # kernel
 BR2_LINUX_KERNEL=y
