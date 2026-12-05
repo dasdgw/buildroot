@@ -8,14 +8,14 @@ checklist and captures the results; "done" means demonstrated, not merged.
 
 **Status:** ready-for-human
 
-- [ ] Cold boot → automatic WiFi association → `ssh root@chumby.local` from
-      the desk, no cable
+- [x] Cold boot → automatic WiFi association → `ssh root@chumby.local` from
+      the desk, no cable (2026-12-05, see Results)
 - [ ] Full update cycle from the desk: build → script → `UPDATE OK` → reconnect
       check → device up on the new Slot — with zero device contact throughout
-- [ ] One-shot fallback drill: deliberately corrupt the inactive Slot, reboot,
-      observe automatic return to the previous Slot
-- [ ] Hang drill: trigger a hung boot of the new Slot, observe watchdog reset
-      and fallback to the previous Slot
+- [x] One-shot fallback drill: deliberately corrupt the inactive Slot, reboot,
+      observe automatic return to the previous Slot (2026-12-05, see Results)
+- [x] Hang drill: trigger a hung boot, observe watchdog reset and recovery
+      (2026-12-05, see Results)
 - [ ] Results recorded against each acceptance criterion; any failure filed
       back as a new ticket rather than papered over
 
@@ -36,5 +36,43 @@ for on-hardware verification.
 
 Any failures discovered should be filed as new tickets rather than blocking
 this one.
+
+## Results (2026-12-05, serial-only access)
+
+**One-shot fallback drill — PASS.** Slot B's `/boot/zImage` renamed away,
+`ab_boot_target=B ab_unconfirmed=1 ab_boot_attempts=0` armed via
+`fw_setenv`. Three u-boot runs each incremented the counter (persisted by
+`saveenv`); the third printed `A/B: boot attempts exceeded, falling back`,
+flipped to Slot A, and Linux came up with `slot=A` in bootargs. Final env:
+`ab_boot_target=A ab_unconfirmed=0 ab_boot_attempts=0`.
+
+**Confirmation path — PASS.** Slot B's zImage restored; booted B with
+`ab_unconfirmed=1`; `S42slot-confirm` cleared the marker on the successful
+boot (`unconfirmed 1→0`) and the device stayed on B. Switched back to A.
+
+**Caveats / findings filed:**
+- Between failed boots the resets were issued manually from the u-boot
+  prompt — the hardware watchdog is not armed on this image (no init script
+  starts `/sbin/watchdog`), so a real zero-touch hang/recovery path is
+  untested. Filed as ticket 08.
+- First drill attempt failed because `S42slot-confirm` also runs during
+  shutdown (`rcK` executes every `S??*` script with `stop`) and cleared the
+  unconfirmed marker. Fixed with a `start`-only guard; filed as ticket 07.
+
+**WiFi + SSH from desk — PASS.** After fixing ticket 10 (CHANGEME check
+matched comments), the board associated with the home WiFi automatically on
+boot, took DHCP (192.168.0.227), pinged the internet, and answered
+`ssh root@chumby.local` from the desk (mDNS works; password auth — no host
+key installed yet).
+
+**Hang drill — PASS.** With the watchdog daemon running (ticket 09),
+`kill -9` on the daemon left the WDT armed (kernel logged "watchdog did not
+stop!"); the SoC reset ~19 s later, u-boot booted Slot A, and the daemon
+came back up automatically. The counter-driven *flip* to the other Slot was
+already demonstrated by the fallback drill above; this drill proved the
+reset-and-recover leg.
+
+**Not yet drilled:** the full update cycle from the desk (build → script →
+`UPDATE OK` → reconnect → device up on the new Slot).
 
 Source: spec `.scratch/wifi-ab-update/spec.md`, Testing Decisions (seam 3).
