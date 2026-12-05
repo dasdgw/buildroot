@@ -138,8 +138,11 @@ stream_rootfs() {
     else
         target_dev="/dev/mmcblk0p6"
     fi
-    # Stream via SSH, no staging file
-    cat "$ROOTFS_IMAGE" | ssh $SSH_OPTS "$DEVICE" "dd of=$target_dev bs=1M conv=fsync" 2>/dev/null
+    # Stream via SSH, no staging file. No error hiding: a silent dd
+    # failure here once produced a "streamed" message over a broken
+    # transfer (ticket 18).
+    cat "$ROOTFS_IMAGE" | ssh $SSH_OPTS "$DEVICE" "dd of=$target_dev bs=1M conv=fsync" \
+        || die "Rootfs stream failed (ssh/dd error)"
     log_info "Rootfs image streamed."
 }
 
@@ -181,13 +184,18 @@ verify_rootfs() {
     # syntax error: single quotes are not valid inside arithmetic
     # expansion, so the substitution always failed and verification
     # always died with an empty remote hash)
-    local remote_sha target_part_num
+    local remote_sha target_part_num img_mb
     if [[ "$inactive_slot" == "A" ]]; then
         target_part_num=3
     else
         target_part_num=6
     fi
-    remote_sha=$(ssh $SSH_OPTS "$DEVICE" "sha256sum /dev/mmcblk0p${target_part_num} | cut -d' ' -f1" 2>/dev/null) || true
+    # Hash exactly as many bytes as the image is big: the partition is
+    # 512 MB but the image is 200 MB, so hashing the whole partition
+    # could never match the local file (ticket 18). EXT2_SIZE is
+    # 1 MiB-aligned, so integer division is exact.
+    img_mb=$(( $(stat -c %s "$ROOTFS_IMAGE") / 1048576 ))
+    remote_sha=$(ssh $SSH_OPTS "$DEVICE" "dd if=/dev/mmcblk0p${target_part_num} bs=1M count=${img_mb} 2>/dev/null | sha256sum | cut -d' ' -f1") || true
     if [[ "$local_sha" != "$remote_sha" ]]; then
         die "Rootfs image verification failed: local=$local_sha remote=$remote_sha"
     fi
