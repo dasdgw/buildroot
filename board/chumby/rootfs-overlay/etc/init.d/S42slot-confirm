@@ -8,6 +8,14 @@
 # a successful boot means: kernel loaded, rootfs mounted, network reachable.
 # If we get this far, the Slot is proven working.
 
+# rcK runs every S?? script with 'stop' during shutdown; only act when
+# starting, or a reboot triggered by an update would clear the
+# unconfirmed marker before u-boot ever counts attempts.
+case "$1" in
+    start) ;;
+    *) exit 0 ;;
+esac
+
 SLOT_CONFIRM_MARKER=/run/slot-confirmed
 
 # Read the slot identity from bootargs (set by u-boot's ab_slot_select)
