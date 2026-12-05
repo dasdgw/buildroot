@@ -8,9 +8,13 @@ mkdir -p /run/network
 
 case "$1" in
   start)
-	printf "Starting network: "
-	/sbin/ifup -a
-	[ $? = 0 ] && echo "OK" || echo "FAIL"
+	# Bring interfaces up asynchronously: a missing or slow-to-appear
+	# adapter (e.g. an unattached USB ethernet dongle) must not delay
+	# the login prompt. Configuration completes in the background
+	# whenever the interface shows up.
+	printf "Starting network (background): "
+	/sbin/ifup -a &
+	echo ""
 	;;
   stop)
 	printf "Stopping network: "
