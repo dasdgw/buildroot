@@ -39,7 +39,8 @@ Modifies `include/configs/mx23_chumby.h` to implement A/B slot selection:
   * While `ab_unconfirmed=1`, increments `ab_boot_attempts` on each boot
   * Past 3 attempts, flips `ab_boot_target` to the other slot, clears the
     unconfirmed marker, resets the counter, and saves env
-  * Sets `mmcpart` to 3 (Slot A) or 4 (Slot B) based on `ab_boot_target`
+  * Sets `mmcpart` to 3 (Slot A) or 6 (Slot B) based on `ab_boot_target`
+    (partition 4 is the extended-partition container, never a filesystem)
   * Sets `ab_bootargs` to `slot=A` or `slot=B` for Linux to read
 - Modified `mmcargs` to include `${ab_bootargs}` in bootargs
 - Modified `CONFIG_BOOTCOMMAND` to run `ab_slot_select` before loading zImage

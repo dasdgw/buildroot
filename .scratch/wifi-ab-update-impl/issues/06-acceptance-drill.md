@@ -75,4 +75,19 @@ reset-and-recover leg.
 **Not yet drilled:** the full update cycle from the desk (build → script →
 `UPDATE OK` → reconnect → device up on the new Slot).
 
+## Session 2026-12-06 (pre-drill fixes)
+
+- WiFi slowness diagnosed before attempting the cycle: 802.11 power save on
+  by default because `rt73usb` never clears `WIPHY_FLAG_PS_ON_BY_DEFAULT`
+  (every sibling rt2x00 driver does). Measured ping RTT host→board: avg
+  88 ms with PS on vs 8.7 ms with PS off. Kernel patch 0018 + ticket 11.
+- Update-size premise corrected: rootfs image is 200 MB, so a full cycle is
+  ≈ 5 min at current ssh-pipe speed, not ≈ 20.
+- Pre-drill review of `update-chumby.sh` found two fatal bugs (arithmetic
+  syntax error in verify_rootfs; concatenated-stdin corruption in
+  copy_boot_files) — filed as ticket 12, fixed in tree.
+- The remaining update-cycle item will be run against the rebuilt image
+  (kernel patch 0018 + all overlay fixes); PS-off on the live board is only
+  via a manual helper until that image is flashed.
+
 Source: spec `.scratch/wifi-ab-update/spec.md`, Testing Decisions (seam 3).
