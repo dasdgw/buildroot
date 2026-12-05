@@ -30,11 +30,11 @@ YELLOW='\033[1;33m'
 NC='\033[0m' # No Color
 
 log_info() {
-    echo -e "${GREEN}[INFO]${NC} $*"
+    echo -e "${GREEN}[INFO]${NC} $*" >&2
 }
 
 log_warn() {
-    echo -e "${YELLOW}[WARN]${NC} $*"
+    echo -e "${YELLOW}[WARN]${NC} $*" >&2
 }
 
 log_error() {
@@ -275,6 +275,9 @@ main() {
     check_device_reachable
     local current_slot=$(get_current_slot)
     local inactive_slot=$(get_inactive_slot "$current_slot")
+    if [[ "$inactive_slot" == "$current_slot" ]]; then
+        die "Slot selection produced target == current slot ($current_slot); refusing to overwrite the running system"
+    fi
     log_info "Target slot: $inactive_slot"
     check_lock_file
     check_target_not_mounted "$inactive_slot"
