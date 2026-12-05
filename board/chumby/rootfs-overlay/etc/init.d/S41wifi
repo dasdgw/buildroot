@@ -31,7 +31,10 @@ start_wifi() {
         echo "wifi: wpa_supplicant failed to start"
         return 1
     }
-    udhcpc -b -i $WIFI_IF && echo "wifi: DHCP client running on $WIFI_IF"
+    # Retry for up to ~60 s: association can take ~20 s after USB
+    # enumeration, and the short default retry window loses that race
+    # (ticket 17) — udhcpc then exits and the board stays unreachable.
+    udhcpc -b -i $WIFI_IF -t 20 -T 3 && echo "wifi: DHCP client running on $WIFI_IF"
 }
 
 case "$1" in
