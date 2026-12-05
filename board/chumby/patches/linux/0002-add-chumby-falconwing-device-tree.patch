@@ -1,12 +1,8 @@
-From d78f89edf1c44516de46709d77b706ef789eb0e1 Mon Sep 17 00:00:00 2001
-From: dasdgw <michifrank2@gmx.de>
-Date: Fri, 4 Dec 2026 22:05:54 +0100
-Subject: [PATCH] add chumby falconwing device tree
 
 ---
  arch/arm/boot/dts/nxp/mxs/Makefile         |   1 +
- arch/arm/boot/dts/nxp/mxs/imx23-chumby.dts | 320 +++++++++++++++++++++++++++++
- 2 files changed, 321 insertions(+)
+ arch/arm/boot/dts/nxp/mxs/imx23-chumby.dts | 381 +++++++++++++++++++++++++++++
+ 2 files changed, 382 insertions(+)
  create mode 100644 arch/arm/boot/dts/nxp/mxs/imx23-chumby.dts
 
 diff --git a/arch/arm/boot/dts/nxp/mxs/Makefile b/arch/arm/boot/dts/nxp/mxs/Makefile
@@ -22,10 +18,10 @@ index a430d04..0d992de 100644
  	imx23-sansa.dtb \
 diff --git a/arch/arm/boot/dts/nxp/mxs/imx23-chumby.dts b/arch/arm/boot/dts/nxp/mxs/imx23-chumby.dts
 new file mode 100644
-index 0000000..01abaf6
+index 0000000..324d8fb
 --- /dev/null
 +++ b/arch/arm/boot/dts/nxp/mxs/imx23-chumby.dts
-@@ -0,0 +1,320 @@
+@@ -0,0 +1,381 @@
 +// SPDX-License-Identifier: GPL-2.0+
 +//
 +// Copyright 2012 Freescale Semiconductor, Inc.
@@ -52,6 +48,7 @@ index 0000000..01abaf6
 +
 +/dts-v1/;
 +#include <dt-bindings/gpio/gpio.h>
++#include <dt-bindings/input/linux-event-codes.h>
 +#include "imx23.dtsi"
 +#include "imx23-audio.dtsi"
 +
@@ -150,6 +147,24 @@ index 0000000..01abaf6
 +				fsl,pinmux-ids = <
 +					MX23_PAD_ROTARYA__GPIO_2_7 /* knob A */
 +					MX23_PAD_ROTARYB__GPIO_2_8 /* knob B */
++				>;
++				fsl,drive-strength = <MXS_DRIVE_4mA>;
++				fsl,voltage = <MXS_VOLTAGE_HIGH>;
++				fsl,pull-up = <MXS_PULL_ENABLE>;
++			};
++
++			buttons_pins_a: buttons@2 {
++				reg = <2>;
++				/* Front buttons (ticket 07): GPMI pads and PWM4 muxed to
++				 * GPIO for the gpio-keys node below. Pull-ups enabled so
++				 * unconnected floating inputs read high (inactive with
++				 * active-low keys); verify per key on hardware. */
++				fsl,pinmux-ids = <
++					MX23_PAD_GPMI_WPN__GPIO_0_23 /* DOWN */
++					MX23_PAD_GPMI_WRN__GPIO_0_24 /* UP */
++					MX23_PAD_GPMI_RDN__GPIO_0_25 /* RIGHT */
++					MX23_PAD_PWM4__GPIO_1_30 /* BEND/ENTER */
++					MX23_PAD_GPMI_CE0N__GPIO_2_28 /* LEFT */
 +				>;
 +				fsl,drive-strength = <MXS_DRIVE_4mA>;
 +				fsl,voltage = <MXS_VOLTAGE_HIGH>;
@@ -296,6 +311,48 @@ index 0000000..01abaf6
 +		linux,axis = <1>; /* REL_Y */
 +		rotary-encoder,encoding = "gray";
 +		rotary-encoder,relative-axis;
++	};
++
++	/* Front buttons (ticket 07). Pin mapping inferred from the vendor
++	 * chumby_bend.c driver (active low); only two physical pushbutton
++	 * elements exist per the iFixit teardown, so some keys may be
++	 * unconnected - pull-ups keep floating inputs inactive. Verify each
++	 * key on hardware and correct the mapping in the ticket Comments. */
++	buttons {
++		compatible = "gpio-keys";
++		pinctrl-names = "default";
++		pinctrl-0 = <&buttons_pins_a>;
++		debounce-interval = <30>;
++
++		up {
++			label = "Up";
++			gpios = <&gpio0 24 GPIO_ACTIVE_LOW>;
++			linux,code = <KEY_UP>;
++		};
++
++		down {
++			label = "Down";
++			gpios = <&gpio0 23 GPIO_ACTIVE_LOW>;
++			linux,code = <KEY_DOWN>;
++		};
++
++		left {
++			label = "Left";
++			gpios = <&gpio2 28 GPIO_ACTIVE_LOW>;
++			linux,code = <KEY_LEFT>;
++		};
++
++		right {
++			label = "Right";
++			gpios = <&gpio0 25 GPIO_ACTIVE_LOW>;
++			linux,code = <KEY_RIGHT>;
++		};
++
++		enter {
++			label = "Bend/Enter";
++			gpios = <&gpio1 30 GPIO_ACTIVE_LOW>;
++			linux,code = <KEY_ENTER>;
++		};
 +	};
 +
 +};
