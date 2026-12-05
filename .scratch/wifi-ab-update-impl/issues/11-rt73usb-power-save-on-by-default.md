@@ -39,7 +39,11 @@ Effect proven live with an equivalent one-shot ioctl before the patch
 existed; the patched-kernel behavior will be confirmed on the next
 image flash (ticket 06, update-cycle item).
 
-Candidate for upstream submission (one-line fix, matches existing
-driver convention) — not yet sent.
+Decision (2026-12-06): keep as a Buildroot patch; do not upstream for
+now. The one-line fix matches sibling-driver convention and is stable,
+so it can be revisited for upstream submission later if desired.
+Recipients, if ever sent: Stanislaw Gruszka, Helmut Schaa, Kalle Valo,
+linux-wireless@vger.kernel.org (per get_maintainer.pl). Would need a
+DCO sign-off and a rebase onto current mainline first.
 
 Source: WiFi diagnosis session, live-board measurements.
