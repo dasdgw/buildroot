@@ -5,8 +5,8 @@ Subject: [PATCH] add chumby falconwing device tree
 
 ---
  arch/arm/boot/dts/nxp/mxs/Makefile         |   1 +
- arch/arm/boot/dts/nxp/mxs/imx23-chumby.dts | 258 +++++++++++++++++++++
- 2 files changed, 259 insertions(+)
+ arch/arm/boot/dts/nxp/mxs/imx23-chumby.dts | 320 +++++++++++++++++++++++++++++
+ 2 files changed, 321 insertions(+)
  create mode 100644 arch/arm/boot/dts/nxp/mxs/imx23-chumby.dts
 
 diff --git a/arch/arm/boot/dts/nxp/mxs/Makefile b/arch/arm/boot/dts/nxp/mxs/Makefile
@@ -22,10 +22,10 @@ index a430d04..0d992de 100644
  	imx23-sansa.dtb \
 diff --git a/arch/arm/boot/dts/nxp/mxs/imx23-chumby.dts b/arch/arm/boot/dts/nxp/mxs/imx23-chumby.dts
 new file mode 100644
-index 0000000..0719fad
+index 0000000..01abaf6
 --- /dev/null
 +++ b/arch/arm/boot/dts/nxp/mxs/imx23-chumby.dts
-@@ -0,0 +1,290 @@
+@@ -0,0 +1,320 @@
 +// SPDX-License-Identifier: GPL-2.0+
 +//
 +// Copyright 2012 Freescale Semiconductor, Inc.
@@ -139,6 +139,21 @@ index 0000000..0719fad
 +					fsl,voltage = <MXS_VOLTAGE_HIGH>;
 +					//fsl,pull-up = <MXS_PULL_DISABLE>;
 +					fsl,pull-up = <MXS_PULL_ENABLE>;
++			};
++
++			rotary_pins_a: rotary@1 {
++				reg = <1>;
++				/* Volume knob quadrature inputs: mux the TIMROT pads to
++				 * GPIO so the generic rotary-encoder driver can scan
++				 * them (the TIMROT counter itself is unused). Pull-ups
++				 * enabled; verify on hardware (see ticket 06). */
++				fsl,pinmux-ids = <
++					MX23_PAD_ROTARYA__GPIO_2_7 /* knob A */
++					MX23_PAD_ROTARYB__GPIO_2_8 /* knob B */
++				>;
++				fsl,drive-strength = <MXS_DRIVE_4mA>;
++				fsl,voltage = <MXS_VOLTAGE_HIGH>;
++				fsl,pull-up = <MXS_PULL_ENABLE>;
 +			};
 +
 +			lcdif_18bit_pins_a: lcdif-18bit@0 {
@@ -268,6 +283,21 @@ index 0000000..0719fad
 +		default-brightness-level = <7>;
 +	};
 +
++	/* Volume knob: quadrature encoder on the TIMROT pads muxed to GPIO
++	 * above. Relative-axis mode emits +/-1 on a relative axis per detent;
++	 * mapping turns to amixer volume is a userspace concern (ticket 06).
++	 * Encoding/pull-ups/steps-per-period need hardware verification. */
++	rotary-encoder {
++		compatible = "rotary-encoder";
++		pinctrl-names = "default";
++		pinctrl-0 = <&rotary_pins_a>;
++		gpios = <&gpio2 7 GPIO_ACTIVE_HIGH>, /* ROTARYA, MSB */
++			<&gpio2 8 GPIO_ACTIVE_HIGH>; /* ROTARYB */
++		linux,axis = <1>; /* REL_Y */
++		rotary-encoder,encoding = "gray";
++		rotary-encoder,relative-axis;
++	};
++
 +};
 +
 +/*
@@ -318,4 +348,3 @@ index 0000000..0719fad
 +};
 -- 
 2.43.0
-
