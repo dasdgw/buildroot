@@ -10,6 +10,13 @@ BR2_ROOTFS_DEVICE_CREATION_DYNAMIC_MDEV=y
 
 BR2_TARGET_GENERIC_ROOT_PASSWD="root"
 BR2_SYSTEM_DHCP="eth0"
+# Advertise chumby.local over mDNS so the update script needs no per-device
+# configuration.
+BR2_TARGET_GENERIC_HOSTNAME="chumby"
+
+# WiFi configuration and the wifi init script live here; the config rides in
+# the rootfs so it survives A/B slot switches.
+BR2_ROOTFS_OVERLAY="board/chumby/rootfs-overlay"
 
 BR2_ROOTFS_POST_IMAGE_SCRIPT="board/chumby/post-image.sh"
 
@@ -85,6 +92,14 @@ BR2_PACKAGE_DTC_PROGRAMS=y
 BR2_PACKAGE_TSLIB=y
 BR2_PACKAGE_LIBFFI=y
 BR2_PACKAGE_DROPBEAR=y
+
+# wifi — Ralink RT5370 on USB (rt2800usb, already in the kernel config);
+# the dongle carries its firmware in EEPROM, so no firmware files are needed.
+BR2_PACKAGE_WPA_SUPPLICANT=y
+BR2_PACKAGE_WPA_SUPPLICANT_CLI=y
+BR2_PACKAGE_WPA_SUPPLICANT_PASSPHRASE=y
+BR2_PACKAGE_AVAHI=y
+BR2_PACKAGE_AVAHI_DAEMON=y
 
 BR2_PACKAGE_KMOD=y
 BR2_PACKAGE_KMOD_TOOLS=y
