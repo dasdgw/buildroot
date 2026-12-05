@@ -13,9 +13,9 @@ WIFI_IF=wlan0
 WPA_CONF=/etc/wpa_supplicant/wpa_supplicant.conf
 
 start_wifi() {
-    # The RT5370 hangs off a USB hub; wait for the kernel to enumerate it
-    # and auto-load rt2800usb (no external firmware needed — the dongle
-    # carries its firmware in EEPROM).
+    # The RT2573 (148f:2573) hangs off a USB hub; wait for the kernel to
+    # enumerate it and auto-load rt73usb, which pulls rt73.bin from
+    # /lib/firmware (already part of the rootfs image).
     i=0
     while [ $i -lt 60 ]; do
         [ -d /sys/class/net/$WIFI_IF ] && break
@@ -39,7 +39,10 @@ case "$1" in
     if [ ! -f $WPA_CONF ]; then
         echo "wifi: $WPA_CONF not found (copy .example and provision); skipping"
         exit 0
-    elif grep -q CHANGEME $WPA_CONF; then
+    elif grep -v '^[[:space:]]*#' "$WPA_CONF" | grep -q CHANGEME; then
+        # Match placeholders only on real config lines — the file's header
+        # comments mention CHANGEME too, and a naive grep would skip
+        # association forever even after provisioning.
         echo "wifi: $WPA_CONF still has CHANGEME placeholders; skipping"
         exit 0
     fi
