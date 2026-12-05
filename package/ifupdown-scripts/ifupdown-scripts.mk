@@ -26,7 +26,11 @@ define IFUPDOWN_SCRIPTS_DHCP
 		echo "auto $(IFUPDOWN_SCRIPTS_DHCP_IFACE)"; \
 		echo "iface $(IFUPDOWN_SCRIPTS_DHCP_IFACE) inet dhcp"; \
 		echo "  pre-up /etc/network/nfs_check"; \
-		echo "  wait-delay 15"; \
+		# Chumby: eth0 is an external USB ethernet adapter. USB enumeration
+		# finishes before init runs on this board, so a short wait only needs
+		# to cover slow driver binding; a long delay just stalls boot when
+		# no adapter is attached.
+		echo "  wait-delay 3"; \
 		echo "  hostname \$$(hostname)"; \
 	) >> $(TARGET_DIR)/etc/network/interfaces
 endef
