@@ -143,30 +143,30 @@ stream_rootfs() {
     log_info "Rootfs image streamed."
 }
 
-# Copy boot image and dtb to inactive slot's boot vfat
-copy_boot_files() {
+# Verify boot contents
+verify_boot_contents() {
     local inactive_slot="$1"
-    log_info "Copying boot files to Slot $inactive_slot..."
-    # Mount the boot vfat partition temporarily
-    # Partition 2 = Slot A boot, Partition 5 = Slot B boot
-    local boot_part
+    log_info "Verifying boot contents..."
+    # The kernel and dtb live in /boot/ on the Slot's own ext4 rootfs:
+    # u-boot loads them with ext4load from the rootfs partition (the
+    # loadzimage/loadfdt env), and the rootfs image carries them, so this
+    # only checks that the streamed image really contains them. (The old
+    # vfat boot partitions p2/p5 are not in the boot path at all —
+    # ticket 16.)
+    local root_part
     if [[ "$inactive_slot" == "A" ]]; then
-        boot_part="/dev/mmcblk0p2"
+        root_part="/dev/mmcblk0p3"
     else
-        boot_part="/dev/mmcblk0p5"
+        root_part="/dev/mmcblk0p6"
     fi
-    ssh $SSH_OPTS "$DEVICE" "mkdir -p /tmp/boot-mount && mount $boot_part /tmp/boot-mount" \
-        || die "Failed to mount boot partition $boot_part"
-    # One file per pipe: ssh forwards a single stdin stream, so two
-    # consecutive 'cat >' would give the first file everything and the
-    # second an empty file (zImage+dtb concatenated, empty dtb).
-    cat "$BOOT_IMAGE" | ssh $SSH_OPTS "$DEVICE" "cat > /tmp/boot-mount/zImage" \
-        || die "zImage transfer failed"
-    cat "$DTB_IMAGE" | ssh $SSH_OPTS "$DEVICE" "cat > /tmp/boot-mount/imx23-chumby.dtb" \
-        || die "dtb transfer failed"
-    ssh $SSH_OPTS "$DEVICE" "sync && umount /tmp/boot-mount && rmdir /tmp/boot-mount" \
-        || die "Failed to unmount boot partition $boot_part"
-    log_info "Boot files copied."
+    ssh $SSH_OPTS "$DEVICE" "
+        mkdir -p /tmp/boot-check
+        mount $root_part /tmp/boot-check
+        test -f /tmp/boot-check/boot/zImage || exit 1
+        test -f /tmp/boot-check/boot/imx23-chumby.dtb || exit 1
+        umount /tmp/boot-check
+        rmdir /tmp/boot-check
+    " 2>/dev/null || die "Boot contents verification failed"
 }
 
 # Verify rootfs image integrity
@@ -192,28 +192,6 @@ verify_rootfs() {
         die "Rootfs image verification failed: local=$local_sha remote=$remote_sha"
     fi
     log_info "Rootfs image verified."
-}
-
-# Verify boot contents
-verify_boot_contents() {
-    local inactive_slot="$1"
-    log_info "Verifying boot contents..."
-    # Check that zImage and dtb exist in the boot partition
-    local boot_part
-    if [[ "$inactive_slot" == "A" ]]; then
-        boot_part="/dev/mmcblk0p2"
-    else
-        boot_part="/dev/mmcblk0p5"
-    fi
-    ssh $SSH_OPTS "$DEVICE" "
-        mkdir -p /tmp/boot-check
-        mount $boot_part /tmp/boot-check
-        test -f /tmp/boot-check/zImage || exit 1
-        test -f /tmp/boot-check/imx23-chumby.dtb || exit 1
-        umount /tmp/boot-check
-        rmdir /tmp/boot-check
-    " 2>/dev/null || die "Boot contents verification failed"
-    log_info "Boot contents verified."
 }
 
 # Set boot target and unconfirmed marker
@@ -283,7 +261,6 @@ main() {
     check_target_not_mounted "$inactive_slot"
     create_lock_file
     stream_rootfs "$inactive_slot"
-    copy_boot_files "$inactive_slot"
     verify_rootfs "$inactive_slot"
     verify_boot_contents "$inactive_slot"
     set_boot_target "$inactive_slot"
