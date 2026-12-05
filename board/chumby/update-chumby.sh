@@ -99,12 +99,13 @@ check_lock_file() {
 check_target_not_mounted() {
     local inactive_slot="$1"
     log_info "Checking that target rootfs partition is not mounted..."
-    # Partition 3 = Slot A rootfs, Partition 4 = Slot B rootfs
+    # Partition 3 = Slot A rootfs, Partition 6 = Slot B rootfs
+    # (Partition 4 is the extended-partition container, not a filesystem)
     local target_part
     if [[ "$inactive_slot" == "A" ]]; then
         target_part="/dev/mmcblk0p3"
     else
-        target_part="/dev/mmcblk0p4"
+        target_part="/dev/mmcblk0p6"
     fi
     if ssh $SSH_OPTS "$DEVICE" "mount | grep -q '$target_part'" 2>/dev/null; then
         die "Target rootfs partition is mounted: $target_part"
@@ -130,12 +131,12 @@ remove_lock_file() {
 stream_rootfs() {
     local inactive_slot="$1"
     log_info "Streaming rootfs image to Slot $inactive_slot..."
-    # Partition 3 = Slot A rootfs, Partition 4 = Slot B rootfs
+    # Partition 3 = Slot A rootfs, Partition 6 = Slot B rootfs
     local target_dev
     if [[ "$inactive_slot" == "A" ]]; then
         target_dev="/dev/mmcblk0p3"
     else
-        target_dev="/dev/mmcblk0p4"
+        target_dev="/dev/mmcblk0p6"
     fi
     # Stream via SSH, no staging file
     cat "$ROOTFS_IMAGE" | ssh $SSH_OPTS "$DEVICE" "dd of=$target_dev bs=1M conv=fsync" 2>/dev/null
@@ -154,15 +155,17 @@ copy_boot_files() {
     else
         boot_part="/dev/mmcblk0p5"
     fi
-    ssh $SSH_OPTS "$DEVICE" "
-        mkdir -p /tmp/boot-mount
-        mount $boot_part /tmp/boot-mount
-        cat > /tmp/boot-mount/zImage
-        cat > /tmp/boot-mount/imx23-chumby.dtb
-        sync
-        umount /tmp/boot-mount
-        rmdir /tmp/boot-mount
-    " < <(cat "$BOOT_IMAGE" "$DTB_IMAGE") 2>/dev/null
+    ssh $SSH_OPTS "$DEVICE" "mkdir -p /tmp/boot-mount && mount $boot_part /tmp/boot-mount" \
+        || die "Failed to mount boot partition $boot_part"
+    # One file per pipe: ssh forwards a single stdin stream, so two
+    # consecutive 'cat >' would give the first file everything and the
+    # second an empty file (zImage+dtb concatenated, empty dtb).
+    cat "$BOOT_IMAGE" | ssh $SSH_OPTS "$DEVICE" "cat > /tmp/boot-mount/zImage" \
+        || die "zImage transfer failed"
+    cat "$DTB_IMAGE" | ssh $SSH_OPTS "$DEVICE" "cat > /tmp/boot-mount/imx23-chumby.dtb" \
+        || die "dtb transfer failed"
+    ssh $SSH_OPTS "$DEVICE" "sync && umount /tmp/boot-mount && rmdir /tmp/boot-mount" \
+        || die "Failed to unmount boot partition $boot_part"
     log_info "Boot files copied."
 }
 
@@ -174,8 +177,17 @@ verify_rootfs() {
     local local_sha
     local_sha=$(sha256sum "$ROOTFS_IMAGE" | cut -d' ' -f1)
     # Calculate sha256 of transferred image
-    local remote_sha
-    remote_sha=$(ssh $SSH_OPTS "$DEVICE" "sha256sum /dev/mmcblk0p$((inactive_slot == 'A' ? 3 : 4)) | cut -d' ' -f1" 2>/dev/null) || true
+    # (plain if/else — the previous $((...==...? : )) form is a bash
+    # syntax error: single quotes are not valid inside arithmetic
+    # expansion, so the substitution always failed and verification
+    # always died with an empty remote hash)
+    local remote_sha target_part_num
+    if [[ "$inactive_slot" == "A" ]]; then
+        target_part_num=3
+    else
+        target_part_num=6
+    fi
+    remote_sha=$(ssh $SSH_OPTS "$DEVICE" "sha256sum /dev/mmcblk0p${target_part_num} | cut -d' ' -f1" 2>/dev/null) || true
     if [[ "$local_sha" != "$remote_sha" ]]; then
         die "Rootfs image verification failed: local=$local_sha remote=$remote_sha"
     fi
