@@ -14,7 +14,7 @@ set -euo pipefail
 
 # Configuration
 DEVICE="root@chumby.local"
-SSH_OPTS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+SSH_OPTS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=5 -o ServerAliveCountMax=3"
 LOCK_FILE="/tmp/chumby-update.lock"
 MAX_REBOOT_WAIT=120  # seconds to wait for device to come back
 
