@@ -21,7 +21,7 @@ new file mode 100644
 index 0000000..324d8fb
 --- /dev/null
 +++ b/arch/arm/boot/dts/nxp/mxs/imx23-chumby.dts
-@@ -0,0 +1,381 @@
+@@ -0,0 +1,384 @@
 +// SPDX-License-Identifier: GPL-2.0+
 +//
 +// Copyright 2012 Freescale Semiconductor, Inc.
