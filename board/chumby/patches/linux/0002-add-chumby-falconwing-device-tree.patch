@@ -349,7 +349,10 @@ index 0000000..324d8fb
 +		};
 +
 +		enter {
-+			label = "Bend/Enter";
++			/* No '/' in the label: gpio-keys uses it as the IRQ handler
++			 * name under /proc/irq/<n>/, where it would be an invalid
++			 * path component and trip __xlate_proc_name(). */
++			label = "Bend Enter";
 +			gpios = <&gpio1 30 GPIO_ACTIVE_LOW>;
 +			linux,code = <KEY_ENTER>;
 +		};
