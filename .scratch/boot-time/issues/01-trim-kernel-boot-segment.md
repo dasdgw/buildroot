@@ -144,7 +144,8 @@ wall-clock boot.
   bump `BR2_TARGET_UBOOT_CUSTOM_REPO_VERSION` in `chumby_defconfig` —
   until then a full card reflash resets bootdelay to 3 (genimage stages
   `uboot-env.bin` from compiled-in defaults).
-- Decide on the `mxs_lradc_ts` WARN fix (finding 1 above).
+- ~~Decide on the `mxs_lradc_ts` WARN fix~~ — filed as ticket 02
+  (`.scratch/boot-time/issues/02-mxs-lradc-ts-warn.md`).
 - Optional: the residual 0.94 s LZO gap (vs ~0.1–0.2 s expected for LZO
 decompression alone) may hide a fixed early-boot cost — ftrace/bootgraph
 would attribute it, but the cheap wins are exhausted; low priority.
