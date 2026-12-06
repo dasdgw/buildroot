@@ -8,7 +8,7 @@ also in budget, so a couple of checklist items below are u-boot-side.
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-human
+**Status:** resolved
 
 **Context:** rcS-side delays are already handled (wait-delay reduced to
 3 s, `ifup` backgrounded — commits f617382402, 15b6e0a009). The
@@ -158,3 +158,16 @@ would attribute it, but the cheap wins are exhausted; low priority.
   slots to LZO.
 - `update-chumby.sh` hash-verified the image before switching; slot
   confirmation cleared (`ab_unconfirmed=0`).
+
+### Maintainer sign-off (2026-12-06)
+
+- u-boot follow-up done: commit `2ac0b0b7` (bootdelay 1) pushed to
+  `dasdgw/u-boot`, and `BR2_TARGET_UBOOT_CUSTOM_REPO_VERSION` in
+  `chumby_defconfig` bumped to `2ac0b0b70f06daf54bef55181fb1ae1bc9967c87`.
+  A full card reflash now keeps bootdelay at 1.
+- `debug` in u-boot `mmcargs`: **keep**. Full debug output is worth the
+  modest serial cost on a device whose workflow is serial/SSH debugging.
+- Unexplained ~0.27 s gap (and the residual 0.94 s LZO tail): **accepted**,
+  no further investigation. Not worth the ftrace/bootgraph work.
+- Follow-up ticket 02 (mxs_lradc_ts WARN) resolved separately.
+- Ticket resolved.
