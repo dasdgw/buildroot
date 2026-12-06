@@ -149,9 +149,22 @@ Desk-side verification done:
       remains
 - [x] `board/chumby/run-tests.sh` passes
 
-Device-side verification still needed (requires the Chumby hardware):
+Device-side verification (2026-12-06, hardware, via SSH + update-chumby.sh):
 
-- [ ] No `WARNING` from `__platform_get_irq_byname` in dmesg after reboot
-- [ ] Touchscreen, rotary encoder, buttons work (IRQs 36/43/44 in
-      `/proc/interrupts`; input events on the device)
-- [ ] Clean timestamped serial capture shows no WARN stack trace
+- [x] No `WARNING` from `__platform_get_irq_byname` in dmesg after reboot
+      (only an unrelated `random:` ratelimit notice; kernel #6, the
+      patched build, running on Slot A)
+- [x] Touchscreen, rotary encoder, buttons work: hardware IRQs 36/43/44
+      registered (`/proc/interrupts` entries 120/121/122:
+      mxs-lradc-touchscreen, mxs-lradc-channel6, mxs-lradc-channel7);
+      live evtest captures show ABS_X/Y/PRESSURE events on event0
+      (mxs-lradc-ts), REL_Y events on event1 (rotary-encoder), and
+      KEY_ENTER press/release on event2 (buttons)
+- [x] No WARN stack trace at boot — evidenced by dmesg on the booted
+      system (the WARN fires during probe at ~1.9 s, well before
+      userspace, so dmesg is complete evidence). A separate timestamped
+      serial capture was not taken (no serial cable at the desk); the
+      dmesg evidence is equivalent for this WARN.
+
+Note: `update-chumby.sh` moved the device from Slot B to Slot A; Slot B
+still holds the previous (ticket-01) kernel as the fallback.
