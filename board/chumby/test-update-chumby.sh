@@ -4,13 +4,21 @@
 #
 # Tests CLI seam: precondition refusals, verify-before-switch ordering,
 # and success-signal handling. External behavior only.
+#
+# Assertion pattern: capture the script's output first, then grep the
+# captured text. Never pipe the script into grep directly: under
+# `set -euo pipefail` a dying script (exit 1) fails the whole pipeline
+# even when grep matched, so every failure-path test would take its
+# FAIL branch (ticket 21).
 
 set -euo pipefail
 
 TEST_DIR=$(mktemp -d)
 trap "rm -rf $TEST_DIR" EXIT
 
-# Create fake images
+# Create fake images. Every test passes these paths explicitly to
+# update-chumby.sh, so the tests neither depend on the caller's cwd nor
+# on a built output/ tree existing (ticket 21).
 touch "$TEST_DIR/rootfs.ext2"
 touch "$TEST_DIR/zImage"
 touch "$TEST_DIR/imx23-chumby.dtb"
@@ -46,7 +54,9 @@ test_device_unreachable() {
     echo "Test 1: Device not reachable"
     create_shim "ssh" 1
     export PATH="$SHIM_DIR:$PATH"
-    if "$TEST_DIR/update-chumby.sh" 2>&1 | grep -q "not reachable"; then
+    out=$("$TEST_DIR/update-chumby.sh" \
+        "$TEST_DIR/rootfs.ext2" "$TEST_DIR/zImage" "$TEST_DIR/imx23-chumby.dtb" 2>&1 || true)
+    if echo "$out" | grep -q "not reachable"; then
         echo "  PASS"
     else
         echo "  FAIL"
@@ -70,7 +80,9 @@ exit 0
 EOF
     chmod +x "$SHIM_DIR/ssh"
     export PATH="$SHIM_DIR:$PATH"
-    if "$TEST_DIR/update-chumby.sh" 2>&1 | grep -q "Could not read slot"; then
+    out=$("$TEST_DIR/update-chumby.sh" \
+        "$TEST_DIR/rootfs.ext2" "$TEST_DIR/zImage" "$TEST_DIR/imx23-chumby.dtb" 2>&1 || true)
+    if echo "$out" | grep -q "Could not read slot"; then
         echo "  PASS"
     else
         echo "  FAIL"
@@ -96,7 +108,9 @@ exit 0
 EOF
     chmod +x "$SHIM_DIR/ssh"
     export PATH="$SHIM_DIR:$PATH"
-    if "$TEST_DIR/update-chumby.sh" 2>&1 | grep -q "Lock file exists"; then
+    out=$("$TEST_DIR/update-chumby.sh" \
+        "$TEST_DIR/rootfs.ext2" "$TEST_DIR/zImage" "$TEST_DIR/imx23-chumby.dtb" 2>&1 || true)
+    if echo "$out" | grep -q "Lock file exists"; then
         echo "  PASS"
     else
         echo "  FAIL"
@@ -123,7 +137,9 @@ exit 0
 EOF
     chmod +x "$SHIM_DIR/ssh"
     export PATH="$SHIM_DIR:$PATH"
-    if "$TEST_DIR/update-chumby.sh" 2>&1 | grep -q "is mounted"; then
+    out=$("$TEST_DIR/update-chumby.sh" \
+        "$TEST_DIR/rootfs.ext2" "$TEST_DIR/zImage" "$TEST_DIR/imx23-chumby.dtb" 2>&1 || true)
+    if echo "$out" | grep -q "is mounted"; then
         echo "  PASS"
     else
         echo "  FAIL"
@@ -131,16 +147,32 @@ EOF
     fi
 }
 
-# Test 5: Verify-before-switch ordering
+# Test 5: Verify-before-switch ordering (full success path)
 test_verify_before_switch() {
     echo "Test 5: Verify-before-switch ordering"
-    # Create shims that track call order
+    # The remote-hash shim must return the real sha256 of the image the
+    # script hashes locally, or verification legitimately fails; pass the
+    # image paths explicitly and compute the expected hash here.
+    local expected_sha
+    expected_sha=$(sha256sum "$TEST_DIR/rootfs.ext2" | cut -d' ' -f1)
+
+    # State the shim tracks (via env, so the heredoc stays quoted):
+    #   SHIM_MARKER_DIR/verified  — set when the remote hash is returned,
+    #                               so fw_setenv refuses to run before it
+    #   SHIM_MARKER_DIR/rebooted  — set by the reboot call; after that the
+    #                               device's bootargs report the new slot B
     cat > "$SHIM_DIR/ssh" << 'EOF'
 #!/bin/bash
 if [[ "$*" == *"echo ok"* ]]; then
     exit 0
+elif [[ "$*" == *"boot-check"* ]]; then
+    exit 0  # boot contents live on the mounted slot rootfs; present
 elif [[ "$*" == *"slot="* ]]; then
-    echo "A"
+    if [[ -f "$SHIM_MARKER_DIR/rebooted" ]]; then
+        echo "B"  # came back up on the new slot
+    else
+        echo "A"
+    fi
 elif [[ "$*" == *"test -f"* ]]; then
     exit 1  # no lock file
 elif [[ "$*" == *"mount | grep"* ]]; then
@@ -152,61 +184,36 @@ elif [[ "$*" == *"dd of="* ]]; then
 elif [[ "$*" == *"cat >"* ]]; then
     exit 0  # copy boot files
 elif [[ "$*" == *"sha256sum"* ]]; then
-    echo "abc123  -"  # fake hash
+    # the real local hash, bare: the on-device `cut -d' ' -f1` that
+    # normally strips the "hash  -" suffix runs inside the ssh command,
+    # which the shim replaces wholesale
+    echo "$EXPECTED_SHA"
+    touch "$SHIM_MARKER_DIR/verified"
 elif [[ "$*" == *"fw_setenv"* ]]; then
     # This should only be called AFTER verification
-    if [[ -f /tmp/verified ]]; then
+    if [[ -f "$SHIM_MARKER_DIR/verified" ]]; then
         exit 0
     else
         echo "ERROR: fw_setenv called before verification!" >&2
         exit 1
     fi
 elif [[ "$*" == *"reboot"* ]]; then
+    touch "$SHIM_MARKER_DIR/rebooted"
     exit 0
 fi
 exit 0
 EOF
     chmod +x "$SHIM_DIR/ssh"
-    
-    # Create a marker file to track verification
-    cat > "$SHIM_DIR/ssh" << 'EOF'
-#!/bin/bash
-if [[ "$*" == *"echo ok"* ]]; then
-    exit 0
-elif [[ "$*" == *"slot="* ]]; then
-    echo "A"
-elif [[ "$*" == *"test -f"* ]]; then
-    exit 1
-elif [[ "$*" == *"mount | grep"* ]]; then
-    exit 1
-elif [[ "$*" == *"touch"* ]]; then
-    exit 0
-elif [[ "$*" == *"dd of="* ]]; then
-    exit 0
-elif [[ "$*" == *"cat >"* ]]; then
-    exit 0
-elif [[ "$*" == *"sha256sum"* ]]; then
-    echo "abc123  -"
-    touch /tmp/verified
-elif [[ "$*" == *"fw_setenv"* ]]; then
-    if [[ -f /tmp/verified ]]; then
-        exit 0
-    else
-        echo "ERROR: fw_setenv called before verification!" >&2
-        exit 1
-    fi
-elif [[ "$*" == *"reboot"* ]]; then
-    exit 0
-fi
-exit 0
-EOF
-    chmod +x "$SHIM_DIR/ssh"
-    rm -f /tmp/verified
+    rm -f "$TEST_DIR/verified" "$TEST_DIR/rebooted"
     export PATH="$SHIM_DIR:$PATH"
-    if "$TEST_DIR/update-chumby.sh" 2>&1 | grep -q "Update complete"; then
+    export SHIM_MARKER_DIR="$TEST_DIR" EXPECTED_SHA="$expected_sha"
+    out=$("$TEST_DIR/update-chumby.sh" \
+        "$TEST_DIR/rootfs.ext2" "$TEST_DIR/zImage" "$TEST_DIR/imx23-chumby.dtb" 2>&1 || true)
+    if echo "$out" | grep -q "Update complete"; then
         echo "  PASS"
     else
         echo "  FAIL"
+        echo "$out" | tail -5 | sed 's/^/    /'
         exit 1
     fi
 }
