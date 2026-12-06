@@ -10,9 +10,11 @@ checklist and captures the results; "done" means demonstrated, not merged.
 
 - [x] Cold boot → automatic WiFi association → `ssh root@chumby.local` from
       the desk, no cable (2026-12-05, see Results)
-- [x] Full update cycle from the desk: build → script → `UPDATE OK` → reconnect
-      check → device up on the new Slot — with zero device contact throughout
-      (2026-12-06, twice — see Session 2026-12-06 (drill), below)
+- [x] Full update cycle from the desk: build → script → explicit success
+      marker (`Update complete!`) → reconnect check → device up on the new
+      Slot — with zero device contact throughout (2026-12-06, twice — see
+      Session 2026-12-06 (drill), below). The spec's `UPDATE OK` marker was
+      superseded by desk-side verification; see ticket 05's correction note.
 - [x] One-shot fallback drill: deliberately corrupt the inactive Slot, reboot,
       observe automatic return to the previous Slot (2026-12-05, see Results)
 - [x] Hang drill: trigger a hung boot, observe watchdog reset and recovery

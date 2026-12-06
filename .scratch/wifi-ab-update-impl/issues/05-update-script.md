@@ -68,3 +68,15 @@ on real hardware. This will be done during the acceptance drill (ticket 06).
 
 Source: spec `.scratch/wifi-ab-update/spec.md`, ticket 04 of the wayfinder map
 (Update protocol and invocation).
+## Correction (2026-12-06, code review)
+
+Two items in the resolution above describe superseded design:
+
+- The remote-side `UPDATE OK` marker was never implemented; the success
+  signal is desk-side instead (`wait_for_device` + `verify_new_slot` on
+  bootargs), which is strictly stronger — it proves the new Slot booted
+  rather than merely that the device said so. Ticket 06's checklist
+  wording referenced the marker in error.
+- The `BOOT_IMAGE`/`DTB_IMAGE` arguments were removed after ticket 16
+  moved boot files into the rootfs image; the script now takes only the
+  rootfs path (the vfat copies are never written by the updater).

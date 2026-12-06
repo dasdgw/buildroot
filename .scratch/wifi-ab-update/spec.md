@@ -245,3 +245,17 @@ of bootcmd or init scripts.
   `.scratch/wifi-ab-update/issues/`; ticket 01 was closed as moot (u-boot
   netboot ruled out in both roles), tickets 03–05 are tasks whose findings are
   folded into the decisions above.
+## Corrections (2026-12-06)
+
+Post-implementation fact corrections (the decisions above stand; these
+align the text with what was built and verified):
+
+- **Wireless hardware**: the dongle is a Ralink RT2573 (`148f:2573`) on
+  `rt73usb`, not an RT5370; firmware ships as `/lib/firmware/rt73.bin`
+  (`BR2_PACKAGE_LINUX_FIRMWARE_RALINK_RT73=y`). Corrected in commit
+  a788bb1aa3; the Wireless section predates that correction.
+- **Success signal**: implemented as desk-side verification (reconnect +
+  bootargs check) rather than a remote `UPDATE OK` marker — strictly
+  stronger, and it removes any need for a device-side update script.
+- **Static-IP fallback**: documented in `board/chumby/README.md`; the
+  update script accepts a `CHUMBY_DEVICE=root@<ip>` override.
