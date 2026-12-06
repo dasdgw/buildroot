@@ -13,10 +13,12 @@
 #     and Slot B rootfs ext4 (logical p5/p6), at the expected offsets,
 #     sizes and types
 #   - the u-boot region at offset 1M matches u-boot.sd next to the image
+#   - the u-boot env region at 0x40000 is a valid (empty) u-boot env, so the
+#     first fw_setenv cannot clobber bootcmd with generic defaults (ticket 23)
 #   - each Slot's boot vfat contains zImage and the device tree blob
 #
-# Dependencies: od, dd, cmp (coreutils), mtools (mdir). During a buildroot
-# build, mtools comes from output/host/bin (BR2_PACKAGE_HOST_MTOOLS).
+# Dependencies: od, dd, cmp (coreutils), mtools (mdir), mkenvimage
+# (uboot-tools). During a buildroot build, both come from output/host/bin.
 
 set -u
 
@@ -180,6 +182,25 @@ check_boot_vfat() {
 
 check_boot_vfat "slot-a-boot" "$A_BOOT_LBA"
 check_boot_vfat "slot-b-boot" "$B_BOOT_LBA"
+
+# --- u-boot environment region ----------------------------------------------
+# post-image.sh stages a valid empty env at CONFIG_ENV_OFFSET (0x40000,
+# CONFIG_ENV_SIZE 0x4000 — keep in sync with fw_env.config and the u-boot
+# build). mkenvimage output for empty input is deterministic, so comparing
+# against a freshly generated image verifies both presence and CRC validity.
+ENV_OFFSET=$((0x40000))
+ENV_SIZE=$((0x4000))
+
+command -v mkenvimage >/dev/null 2>&1 ||
+	die "mkenvimage (uboot-tools) not found in PATH; run this from a buildroot build or install uboot-tools"
+
+env_expected=$(mktemp)
+env_input=$(mktemp)
+dd if="$IMG" bs=1 skip="$ENV_OFFSET" count="$ENV_SIZE" status=none > "$env_expected.actual"
+mkenvimage -s "$ENV_SIZE" -o "$env_expected" "$env_input"
+cmp -s "$env_expected.actual" "$env_expected" ||
+	die "u-boot env region at 0x$(printf '%x' "$ENV_OFFSET") is not a valid empty env (ticket 23: first fw_setenv would brick boot)"
+rm -f "$env_expected" "$env_expected.actual" "$env_input"
 
 echo "check-image-layout: OK: $IMG matches the two-Slot contract"
 exit 0

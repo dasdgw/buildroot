@@ -105,6 +105,10 @@ BR2_PACKAGE_AVAHI_DAEMON=y
 # daemon — needed for A/B slot confirmation and hang protection.
 BR2_PACKAGE_UBOOT_TOOLS=y
 BR2_PACKAGE_UBOOT_TOOLS_MKIMAGE_FIT_SIGNATURE_SUPPORT=n
+# host mkenvimage: post-image.sh stages a valid u-boot environment region
+# into sdcard.img (ticket 23 — a fresh card with a bad-CRC env bricks on the
+# first fw_setenv).
+BR2_PACKAGE_HOST_UBOOT_TOOLS=y
 BR2_PACKAGE_WATCHDOG=y
 
 BR2_PACKAGE_KMOD=y
