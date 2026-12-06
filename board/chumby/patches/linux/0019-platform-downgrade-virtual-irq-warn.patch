@@ -1,0 +1,44 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: dasdgw <michifrank2@gmx.de>
+Date: Sat, 6 Dec 2026 18:10:00 +0100
+Subject: [PATCH] platform: downgrade the start==0 IRQ warning to pr_debug
+
+__platform_get_irq_byname() warns when a named IRQ resource has
+start == 0, on the assumption that 0 cannot be a real IRQ number.
+But the mxs-builtin-audio series intentionally uses DT interrupt
+indices as virtual IRQs (see the platform-allow-virtual-irqs patch,
+which already made the -EINVAL return non-fatal), and the
+mxs-lradc touchscreen MFD cell encodes index 0 the same way. On the
+Chumby One this fires a ~30-line WARNING stack trace from
+mxs_lradc_ts_probe on every single boot -- pure noise that
+contradicts the series' own design decision.
+
+Downgrade the diagnostic to pr_debug. The return value semantics are
+unchanged: a matching resource still returns r->start.
+
+Signed-off-by: dasdgw <michifrank2@gmx.de>
+---
+ drivers/base/platform.c | 9 +++++++--
+ 1 file changed, 8 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/base/platform.c b/drivers/base/platform.c
+--- a/drivers/base/platform.c
++++ b/drivers/base/platform.c
+@@ -447,7 +447,14 @@
+ 
+ 	r = platform_get_resource_byname(dev, IORESOURCE_IRQ, name);
+ 	if (r) {
+-		WARN(!r->start, "0 might be an invalid IRQ number\n");
++		/*
++		 * start == 0 is a legitimate DT interrupt index used as a
++		 * virtual IRQ (see the platform-allow-virtual-irqs patch),
++		 * so only log it, do not warn.
++		 */
++		if (!r->start)
++			pr_debug("%s: %s has start 0 (virtual IRQ)\n",
++				 __func__, name);
+ 		return r->start;
+ 	}
+ 
+-- 
+2.43.0
