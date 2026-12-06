@@ -80,6 +80,8 @@ This map produces decisions and a spec only; implementation is a separate effort
 - [Spec](spec.md): published, `Status: ready-for-agent` — all decisions above
   synthesized into the handoff spec with the agreed test seams. The map's
   destination is reached; implementation is a separate effort.
+  **Update (2026-12-06):** the separate effort completed — see
+  `.scratch/wifi-ab-update-impl/`; spec and all tickets now resolved.
 
 ## Not yet specified
 

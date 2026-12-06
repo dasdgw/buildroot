@@ -1,6 +1,8 @@
 # Spec: card-swap-free A/B update for the Chumby One
 
-Status: ready-for-agent
+Status: resolved — implemented and hardware-verified in
+`.scratch/wifi-ab-update-impl/` (acceptance drill: cold boot → WiFi
+association → SSH from the desk, A/B update with slot confirmation).
 
 Source: wayfinder map `.scratch/wifi-ab-update/map.md` — every decision below
 was settled in its ticket; this spec is the handoff document.
