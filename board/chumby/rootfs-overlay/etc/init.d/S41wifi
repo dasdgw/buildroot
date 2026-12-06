@@ -17,12 +17,12 @@ start_wifi() {
     # enumerate it and auto-load rt73usb, which pulls rt73.bin from
     # /lib/firmware (already part of the rootfs image).
     i=0
-    while [ $i -lt 60 ]; do
-        [ -d /sys/class/net/$WIFI_IF ] && break
+    while [ "$i" -lt 60 ]; do
+        [ -d "/sys/class/net/$WIFI_IF" ] && break
         i=$((i+1))
         sleep 1
     done
-    if [ ! -d /sys/class/net/$WIFI_IF ]; then
+    if [ ! -d "/sys/class/net/$WIFI_IF" ]; then
         echo "wifi: $WIFI_IF did not appear; skipping"
         return 1
     fi
@@ -39,7 +39,7 @@ start_wifi() {
 
 case "$1" in
   start)
-    if [ ! -f $WPA_CONF ]; then
+    if [ ! -f "$WPA_CONF" ]; then
         echo "wifi: $WPA_CONF not found (copy .example and provision); skipping"
         exit 0
     elif grep -v '^[[:space:]]*#' "$WPA_CONF" | grep -q CHANGEME; then
