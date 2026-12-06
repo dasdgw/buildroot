@@ -6,16 +6,35 @@ them) work from the very first update cycle without manual intervention.
 
 **Blocked by:** none
 
-**Status:** fix committed (bdcd6175df); hardware verification pending next flash
+**Status:** fix reworked to the standard envimage mechanism; hardware verification pending next flash
 
-**Fix (2026-12-06):** `post-image.sh` stages a valid empty u-boot env at
-0x40000 via host `mkenvimage` (enabled `BR2_PACKAGE_HOST_UBOOT_TOOLS`);
-`check-image-layout.sh` verifies the region against a freshly generated
-env image, so a regression fails the build. Desk-side verified: CRC
-matches u-boot's check (`crc32` over `data[4:]`, stored LE at region
-start — confirmed against this tree's `env_t` and the device's own
-`saveenv` output); zeroed region fails the gate. Remaining: flash the
-rebuilt image and run the verification checklist below.
+**Fix attempt 1 (bdcd6175df):** `post-image.sh` staged a valid *empty* u-boot
+env at 0x40000 via host `mkenvimage`. Hardware testing disproved its premise:
+in this u-boot version a valid saved environment *replaces* the compiled-in
+defaults entirely (`env_import()` imports with `H_DEFAULT` only; no
+`H_NOCLEAR` merge), so an empty saved env boots without warning yet leaves
+`bootcmd`/`bootdelay` undefined — no countdown, straight to the `=>` prompt.
+
+**Fix (reworked):** use Buildroot's standard envimage mechanism, the same one
+boards like ci20/hsdk use:
+
+- `BR2_PACKAGE_HOST_UBOOT_TOOLS_ENVIMAGE=y`, `_SIZE="0x4000"`, no explicit
+  `_SOURCE` → host-uboot-tools runs u-boot's own `scripts/get_default_envs.sh`
+  against `$(UBOOT_SRCDIR)` (defined by the generic package infrastructure;
+  `HOST_UBOOT_TOOLS_DEPENDENCIES += uboot` guarantees build order) and packs
+  the result with `mkenvimage` into `output/images/uboot-env.bin` — the full
+  compiled-in default environment (23 vars incl. `bootcmd`, `ab_slot_select`).
+- `genimage.cfg` stages it at offset 256k as an `in-partition-table = "no"`
+  partition (listed before u-boot@1M: genimage's hdimage writes partitions in
+  ascending offset order).
+- `check-image-layout.sh` compares the region against `uboot-env.bin`, checks
+  its size, and greps for `bootcmd=` — an empty or wrongly sourced env fails
+  the build.
+
+Desk-side verified: generated image is CRC-valid (`crc32` over `data[4:]`,
+stored LE at region start), carries all 23 compiled-in defaults; extracted
+defaults match the device's own `fw_printenv`. Remaining: flash the rebuilt
+image and run the verification checklist below.
 
 ## Finding (2026-12-06, cycle-2 rerun on a freshly flashed card)
 
@@ -72,12 +91,18 @@ Cycle then re-run successfully (tickets 11/15/16/17/18 verified).
   at 0x40000 must parse as a valid u-boot env (non-zero CRC), so a future
   regression fails the build instead of shipping a bricking card.
 
+> Superseded by the rework above: the "empty env is sufficient / u-boot
+> merges saved env over compiled-in defaults" premise failed hardware
+> testing (see Fix attempt 1).
+
 Alternative considered: an init-script first-boot fixup — rejected, since
 Linux cannot run `saveenv`; only u-boot itself can write the env reliably.
 
 ## Verification (pending fix)
 
-- [ ] Fresh flash of rebuilt image: first boot shows no `bad CRC` warning.
+- [ ] Fresh flash of rebuilt image: first boot shows no `bad CRC` warning
+      and the 3-second countdown appears (saved env carries `bootdelay`).
+- [ ] u-boot env holds the full default set incl. `bootcmd` (`printenv`).
 - [ ] `fw_printenv` from Linux reads the A/B bootcmd (not generic defaults).
 - [ ] Full update cycle A→B from the desk with zero manual steps.
 

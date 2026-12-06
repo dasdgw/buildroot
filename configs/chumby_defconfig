@@ -105,10 +105,14 @@ BR2_PACKAGE_AVAHI_DAEMON=y
 # daemon — needed for A/B slot confirmation and hang protection.
 BR2_PACKAGE_UBOOT_TOOLS=y
 BR2_PACKAGE_UBOOT_TOOLS_MKIMAGE_FIT_SIGNATURE_SUPPORT=n
-# host mkenvimage: post-image.sh stages a valid u-boot environment region
-# into sdcard.img (ticket 23 — a fresh card with a bad-CRC env bricks on the
-# first fw_setenv).
+# host mkenvimage + env image generation: genimage stages uboot-env.bin at
+# CONFIG_ENV_OFFSET (ticket 23 — a fresh card with a bad-CRC env bricks on
+# the first fw_setenv). With no explicit SOURCE, the image is built from the
+# compiled-in default environment of the u-boot build via u-boot's own
+# scripts/get_default_envs.sh.
 BR2_PACKAGE_HOST_UBOOT_TOOLS=y
+BR2_PACKAGE_HOST_UBOOT_TOOLS_ENVIMAGE=y
+BR2_PACKAGE_HOST_UBOOT_TOOLS_ENVIMAGE_SIZE="0x4000"
 BR2_PACKAGE_WATCHDOG=y
 
 BR2_PACKAGE_KMOD=y
