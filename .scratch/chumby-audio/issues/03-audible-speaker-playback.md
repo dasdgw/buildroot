@@ -8,7 +8,7 @@ survives a reboot.
 
 **Blocked by:** 02 (mxs-builtin-audio card appears on the device)
 
-**Status:** ready-for-human
+**Status:** resolved (hardware-verified 2026-12-06, re-confirmed on live device)
 
 - [x] Amp enable mechanism chosen based on what the adopted driver supports (device tree, GPIO hog, or userspace) and implemented
 - [x] `aplay` of a WAV file is audible from the speaker
@@ -65,3 +65,10 @@ confirm at leisure.
 
 User confirms volume via `alsamixer` works and audio still works after
 reboot. All four acceptance boxes checked; ticket complete.
+
+### 2026-12-06: re-confirmed on live device
+
+Fresh 440 Hz tone audible from the speaker; `prboom -width 320 -height 240`
+plays game audio through the same path. DAC Playback Volume/Switch
+controls present (`amixer -c 0 controls`). Amp hog active across uptime
+and reboots (`cpu-aud-ena` gpio-8 `out hi` in debugfs).

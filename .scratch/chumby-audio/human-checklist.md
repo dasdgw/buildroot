@@ -38,7 +38,7 @@ User Stories 1–11).
 
 - [X] Amp enable (GPIO0.8) is asserted automatically — no manual GPIO poking.
 - [X] `aplay <file>.wav` produces audible sound from the speaker.
-- [ ] (Optional, proven previously) game audio audible via ffmpeg/ffplay.
+- [x] (Optional, proven previously) game audio audible via ffmpeg/ffplay — 2026-12-06: prboom game audio audible on live device
 
 ## 4. Audio: volume control
 

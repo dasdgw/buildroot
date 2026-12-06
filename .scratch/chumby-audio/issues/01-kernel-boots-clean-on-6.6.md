@@ -8,7 +8,7 @@ audio work.
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-human
+**Status:** resolved (hardware-verified 2026-12-06, re-check on live device)
 
 - [x] Kernel version in the build config is a 6.6.y release (6.6.143)
 - [x] Board kernel config rebased onto 6.6.y and the build produces a bootable image (zImage + imx23-chumby.dtb + sdcard.img, commit 093d9b166e)
@@ -59,3 +59,12 @@ LCD/backlight, touch, USB + Ralink WiFi, kexec). If a check fails, fix
 it here or file a new issue under `.scratch/chumby-audio/issues/`.
 
 Research notes for follow-up tickets: `/home/dasdgw/chumby/scratch-notes/chumby-audio-research.md`.
+
+### 2026-12-06: re-verified on live device (post-merge session)
+
+Slot B, uptime >1 h: `uname -r` = 6.6.143-ARCH; USB hub (Genesys
+05e3:0608) enumerates with the RT2573 dongle behind it; no new kernel
+errors beyond the known LRADC touchscreen WARNING (issue 05) and the
+expected missing regulatory.db. One transient AP deauth (reason 6,
+CLASS2_FRAME_FROM_NONAUTH_STA) observed mid-session; wpa_supplicant
+re-associated within ~300 ms — environmental, not a build regression.

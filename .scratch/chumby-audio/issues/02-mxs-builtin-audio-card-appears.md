@@ -9,7 +9,7 @@ Adopted patches carry attribution to their author.
 
 **Blocked by:** 01 (Kernel boots clean on 6.6.y)
 
-**Status:** ready-for-human
+**Status:** resolved (hardware-verified 2026-12-06, live device)
 
 - [x] Audio patch series vendored under the board patch directory with this repo's numbering, attribution in patch headers
 - [x] Only audio-relevant patches and their hard dependencies adopted (TV-out, PXP, NAND fixes excluded)
@@ -30,3 +30,11 @@ device tree reconciled with the driver's bindings. Kernel builds, DTB compiles,
 Remaining unchecked boxes are on-device checks only — flash
 `output/images/sdcard.img` and confirm the driver probes without errors and
 `aplay -l` lists the `mxs-builtin-audio` card.
+
+### 2026-12-06: hardware-verified on live device
+
+`/proc/asound/cards` lists `mxs-builtin-audio` (simple-card); no audio
+probe errors in the kernel log (only the known LRADC touchscreen WARNING
+and missing regulatory.db, neither audio-related). The "hardware
+validation pending" note above is superseded — audibility confirmed via
+ticket 03.

@@ -7,7 +7,7 @@ hardware, the lines are driven correctly and deliberately.
 
 **Blocked by:** none
 
-**Status:** ready-for-human
+**Status:** resolved (hardware-verified 2026-12-06, live device)
 
 ## Background
 
@@ -46,7 +46,7 @@ re-derived from the schematic before copying the pattern blindly.
   its board pull-up/down (documented in the DTS comment)
 - [x] The now-misleading `gpio-hog; output-high;` properties are removed from
   `hog_pins_a` (it is a mux group, not a hog group)
-- [ ] On hardware: hub enumerates and LCD comes up cleanly across reboots
+- [x] On hardware: hub enumerates and LCD comes up cleanly across reboots
   (no reliance on userspace GPIO poking)
 
 ## Comments
@@ -100,3 +100,14 @@ gpios=<18>, both output-high), full `make linux-dirclean && make` builds
 Remaining unchecked box is on-device only — flash `sdcard.img` and
 confirm: USB hub enumerates (WiFi dongle visible), LCD comes up cleanly,
 both survive reboots, no `gpiolib` hog errors in the kernel log.
+
+### 2026-12-06: hardware-verified on live device
+
+Last box closed with desk-side + visual evidence:
+
+- USB hub enumerates (Genesys 05e3:0608) with the RT2573 dongle behind it
+- Hogs active and driven HIGH in `/sys/kernel/debug/gpio`:
+  `usb-hub-nreset` (gpio-29), `lcd-reset` (gpio-50 = GPIO1_18),
+  `cpu-aud-ena` (gpio-8) — all `out hi`, no gpiolib hog errors in dmesg
+- LCD comes up cleanly across reboots: panel renders prboom at native
+  320×240 (mxsfb-drmdrmfb, backlight on, no display errors)
