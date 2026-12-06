@@ -6,18 +6,20 @@ checklist and captures the results; "done" means demonstrated, not merged.
 
 **Blocked by:** 01, 02, 03, 04, 05
 
-**Status:** ready-for-human
+**Status:** resolved
 
 - [x] Cold boot → automatic WiFi association → `ssh root@chumby.local` from
       the desk, no cable (2026-12-05, see Results)
-- [ ] Full update cycle from the desk: build → script → `UPDATE OK` → reconnect
+- [x] Full update cycle from the desk: build → script → `UPDATE OK` → reconnect
       check → device up on the new Slot — with zero device contact throughout
+      (2026-12-06, twice — see Session 2026-12-06 (drill), below)
 - [x] One-shot fallback drill: deliberately corrupt the inactive Slot, reboot,
       observe automatic return to the previous Slot (2026-12-05, see Results)
 - [x] Hang drill: trigger a hung boot, observe watchdog reset and recovery
       (2026-12-05, see Results)
-- [ ] Results recorded against each acceptance criterion; any failure filed
-      back as a new ticket rather than papered over
+- [x] Results recorded against each acceptance criterion; any failure filed
+      back as a new ticket rather than papered over (one failure found and
+      filed: ticket 22, fixed and re-verified in the same session)
 
 ## Notes
 
@@ -74,6 +76,58 @@ reset-and-recover leg.
 
 **Not yet drilled:** the full update cycle from the desk (build → script →
 `UPDATE OK` → reconnect → device up on the new Slot).
+
+## Session 2026-12-06 (drill)
+
+**Full update cycle — PASS (twice, zero device contact).**
+
+Cycle 1: device was on Slot B; script streamed the 200 MB rootfs to
+Slot A over WiFi ssh (~4 min), sha256-verified before switching, set
+`ab_boot_target=A ab_unconfirmed=1`, rebooted. Device came back on
+Slot A (`root=/dev/mmcblk0p3 slot=A`), `ab_unconfirmed` cleared to 0
+by S42slot-confirm, WiFi associated and `ssh root@chumby.local` with
+key auth answered from the desk. Serial cable was connected as a
+rescue path but never used.
+
+Cycle 2 (after the ticket 22 fix, below): streamed to Slot B, rebooted,
+`root=/dev/mmcblk0p6 slot=B`, `ab_unconfirmed=0`, WiFi + SSH up.
+
+**Failure found and filed: ticket 22.** Post-boot verification of
+cycle 1 found the userspace `watchdog` daemon absent: the
+rootfs-overlay `S40watchdog` script was committed without the
+executable bit, so rcS's `$i start` died with exit 126 on every boot
+and the WDT was never armed — the hang-recovery path was silently
+dead. (The earlier hang drill had passed with the daemon started
+manually.) Fixed by committing the mode change, rebuilding, and
+re-running the update cycle: cycle 2's boot started the daemon
+automatically (fd 4 → /dev/watchdog0, petting every 10 s).
+
+**Note on the device clock:** it boots to the epoch (1970) — no RTC
+battery/NTP sync on this image. Harmless for the drill, but anything
+mtime-based on the device is unreliable; worth a future ticket if it
+matters (e.g. log timestamps).
+
+**Observation, not filed:** raw reads of the running rootfs partition
+are not byte-stable between reads (ext4 metadata churn on a rw mount),
+so "partition hash == image hash" is only a valid check before the
+first mount after a flash — which is exactly where the update script
+performs it. No I/O errors, no unexpected writers found; filesystem
+behaves normally.
+
+**Hang drill re-run — PASS (2026-12-06).** The earlier hang drill had
+passed with the daemon started manually; on the pre-fix image the
+daemon never auto-started, so the armed-WDT path was untested end to
+end. After the ticket 22 fix: `kill -9` on the auto-started daemon
+left the WDT armed (no magic close), the SoC reset ~19 s later, u-boot
+booted Slot B (`root=/dev/mmcblk0p6 slot=B`, env intact), and the
+watchdog daemon came back up automatically (new PID). WiFi took ~60 s
+of uptime to re-associate this time (slower than the ~35 s of the
+first boot — udhcpc/WiFi variability, ticket 17 territory, but it
+recovered without intervention, which is the acceptance bar).
+
+**Drill complete:** every checklist item demonstrated on hardware;
+the one failure found (ticket 22) was fixed and re-verified in the
+same session.
 
 ## Session 2026-12-06 (pre-drill fixes)
 
