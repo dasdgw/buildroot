@@ -8,7 +8,7 @@ semantics.
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 ## Background (2026-12-05 root cause)
 
@@ -38,26 +38,63 @@ expressions exit 0 (TRUE). The file lives in `/tmp` on the host and
 will be lost; capturing it (or an equivalent) is the point of this
 ticket.
 
-## Open design question (settle before writing tests)
+## Seam decision (settled 2026-12, agreed with maintainer: A + C, B as documentation)
 
-Per `/tdd`, seams are agreed before tests are written. Candidates:
+All tests live in `board/chumby/`.
 
-- **Seam A — hush behavior:** run the actual BusyBox hush from the
-  buildroot toolchain with unquoted empty expansions and assert the
-  word is dropped. Catches: shell/quoting discipline changes. Misses:
-  u-boot-side changes.
-- **Seam B — u-boot `test` semantics:** keep the C harness (or port it
-  to a u-boot-side test) pinning that malformed expressions evaluate
-  TRUE. Catches: u-boot `cmd/test.c` drift. Misses: script-side
-  regressions.
-- **Seam C — script lint:** a check over `board/chumby/*.sh` and
-  `rootfs-overlay/etc/init.d/*` rejecting unquoted expansions in
-  `test`/`if` contexts. Catches: the actual mistake class in our own
-  code. Misses: the underlying shell/u-boot behaviors.
+- **Seam A (executable):** `board/chumby/test-shell-quoting.sh` — runs
+  the real BusyBox shell and pins that an unquoted empty expansion
+  drops the word (argc 0 vs 1) and that a mangled `[ ... ]` never
+  yields the clean FALSE the quoted form gives. Prefers
+  `qemu-arm` + `output/target/bin/busybox` (the exact device shell),
+  falls back to a host `busybox` with an ash/hush applet.
+- **Seam B (documentation only):** the lost `/tmp/ab-debug/test_harness.c`
+  is reconstructed as `board/chumby/u-boot-test-harness.c` (verbatim
+  `do_test()` + `op_adv` from `cmd/test.c`, host-compilable stubs),
+  and the trap is written up in ADR 0002 with verified results. Not
+  wired into any test run — it documents u-boot-side semantics that
+  this repo cannot execute.
+- **Seam C (executable):** `board/chumby/lint-script-quoting.sh` —
+  rejects unquoted expansions in single-bracket `[` / `test` contexts
+  in `board/chumby/*.sh` and `rootfs-overlay/etc/init.d/*`. `[[ ]]`
+  is out of scope: it is bash-only (desk-side scripts) and does not
+  word-split, so it fails loudly instead of silently.
 
-Decide which seams (probably A + C, with B as documentation) and where
-the test lives (`board/chumby/` vs a test dir), and record the
-decision here before implementing.
+## Factual correction (found while implementing)
+
+The background above says "BusyBox hush"; the shells involved are
+actually two different ones:
+
+- The A/B breakage happened inside **u-boot's own hush**
+  (`u-boot-fork/common/cli_hush.c`, `done_word: "true null, ignored"`)
+  running the `ab_slot_select` env script, combined with u-boot's
+  `test` builtin (`cmd/test.c`). Both root causes are u-boot-side.
+- The **device** runs BusyBox **ash** (`bin/sh` → ash; no `CONFIG_HUSH`
+  in the buildroot config). BusyBox ash drops unquoted empty words the
+  same way (POSIX word splitting), but its `test` builtin mostly fails
+  loudly (exit 2, "unknown operand") — with exceptions: a mangled
+  `test -z` alone exits 0 (TRUE), the same silent-wrong-answer shape
+  as u-boot. Seam A pins the ash behavior that actually ships.
+
+## Implementation notes (2026-12)
+
+Delivered:
+
+- `board/chumby/test-shell-quoting.sh` — seam A, green against host
+  busybox ash; prefers the device binary via qemu-arm when available.
+- `board/chumby/lint-script-quoting.sh` — seam C; went red on
+  S41wifi (4 unquoted expansions in `[` contexts), fixed there, and
+  self-checked against injected violations. Exempts `[[ ]]` (bash-only,
+  no word splitting) and `$((...))` arithmetic.
+- `board/chumby/u-boot-test-harness.c` — seam B, reconstructed from
+  the ticket description (the /tmp original is gone); `do_test()`
+  verbatim, compiles clean with -Wall -Wextra, results verified.
+- `docs/adr/0002-quote-all-expansions-in-test-contexts.md` — the trap
+  in plain terms, verified semantics table, and the discipline rule.
+
+Also found while running the suite: `test-update-chumby.sh` tests 1–4
+have never been able to pass (pipefail vs. expected exit 1) — filed as
+ticket 21, left untouched here.
 
 ## Verification
 
