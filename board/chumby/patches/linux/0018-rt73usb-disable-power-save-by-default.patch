@@ -1,0 +1,40 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: dasdgw <michifrank2@gmx.de>
+Date: Thu, 1 Jan 2026 00:00:00 +0100
+Subject: [PATCH] rt73usb: disable power save by default
+
+All other rt2x00 drivers (rt2800lib, rt2500usb, rt61pci, rt2500pci)
+clear WIPHY_FLAG_PS_ON_BY_DEFAULT in their probe path; rt73usb does
+not. The Chumby One's WiFi dongle is an RT2573 (148f:2573), which
+binds to rt73usb, so it associates with 802.11 power save enabled.
+
+Measured effect on the bench: average ping RTT to the access point
+drops from ~88 ms to ~9 ms with power save off, and bulk receive
+throughput roughly doubles. The A/B update mechanism depends on the
+device being reachable over WiFi after every reboot, so power save
+must not be the default for this driver.
+
+Match the sibling drivers and clear the flag in probe_hw_mode.
+
+---
+ drivers/net/wireless/ralink/rt2x00/rt73usb.c | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/drivers/net/wireless/ralink/rt2x00/rt73usb.c b/drivers/net/wireless/ralink/rt2x00/rt73usb.c
+--- a/drivers/net/wireless/ralink/rt2x00/rt73usb.c
++++ b/drivers/net/wireless/ralink/rt2x00/rt73usb.c
+@@ -2105,6 +2105,11 @@ static int rt73usb_probe_hw_mode(struct rt2x00_dev *rt2x00dev)
+ 	ieee80211_hw_set(rt2x00dev->hw, PS_NULLFUNC_STACK);
+ 	ieee80211_hw_set(rt2x00dev->hw, SIGNAL_DBM);
+ 	ieee80211_hw_set(rt2x00dev->hw, SUPPORTS_PS);
+ 
++	/*
++	 * Disable powersaving as default.
++	 */
++	rt2x00dev->hw->wiphy->flags &= ~WIPHY_FLAG_PS_ON_BY_DEFAULT;
++
+ 	SET_IEEE80211_DEV(rt2x00dev->hw, rt2x00dev->dev);
+ 	SET_IEEE80211_PERM_ADDR(rt2x00dev->hw,
+ 				rt2x00_eeprom_addr(rt2x00dev,
+-- 
+2.43.0

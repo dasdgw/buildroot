@@ -1,0 +1,365 @@
+From c4452e2d64f1d06102d32bdb86e2c2d34648dccf Mon Sep 17 00:00:00 2001
+From: "Michal Ulianko michal.ulianko@gmail.com" <michal.ulianko@gmail.com>
+Date: Fri, 4 Dec 2026 21:27:15 +0100
+Subject: [PATCH 13/15] mxs-builtin-audio: mxs-imx23-clock-dt-bindings-header
+
+Vendored from xaelsouth/buildroot branch feature/imx23,
+board/freescale/common/patches/linux/6.6.143/0019-mxs-imx23-clock-dt-bindings-header.patch.
+Part of the mxs-builtin-audio series for the i.MX233 built-in codec.
+
+Signed-off-by: Michal Ulianko <michal.ulianko@gmail.com>
+---
+ arch/arm/boot/dts/nxp/mxs/imx23-audio.dtsi |   2 +-
+ arch/arm/boot/dts/nxp/mxs/imx23.dtsi       |  31 ++++---
+ drivers/clk/mxs/clk-imx23.c                | 102 ++++++++++-----------
+ include/dt-bindings/clock/imx23-clock.h    |  54 +++++++++++
+ 4 files changed, 118 insertions(+), 71 deletions(-)
+ create mode 100644 include/dt-bindings/clock/imx23-clock.h
+
+diff --git a/arch/arm/boot/dts/nxp/mxs/imx23-audio.dtsi b/arch/arm/boot/dts/nxp/mxs/imx23-audio.dtsi
+index 613d18faa..d3b8dd268 100644
+--- a/arch/arm/boot/dts/nxp/mxs/imx23-audio.dtsi
++++ b/arch/arm/boot/dts/nxp/mxs/imx23-audio.dtsi
+@@ -10,7 +10,7 @@ codec_dai: mxs-builtin-codec {
+ 		compatible = "fsl,mxs-builtin-codec";
+ 		fsl,audio-out = <&audio_out>;
+ 		fsl,audio-in = <&audio_in>;
+-		clocks = <&clks 31>;
++		clocks = <&clks IMX23_CLK_FILT>;
+ 		clock-names = "filt";
+ 		nvmem = <&rtc>;
+ 		nvmem-names = "rtc";
+diff --git a/arch/arm/boot/dts/nxp/mxs/imx23.dtsi b/arch/arm/boot/dts/nxp/mxs/imx23.dtsi
+index d952a5862..e1a2bb337 100644
+--- a/arch/arm/boot/dts/nxp/mxs/imx23.dtsi
++++ b/arch/arm/boot/dts/nxp/mxs/imx23.dtsi
+@@ -2,6 +2,7 @@
+ //
+ // Copyright 2012 Freescale Semiconductor, Inc.
+ 
++#include <dt-bindings/clock/imx23-clock.h>
+ #include "imx23-pinfunc.h"
+ 
+ / {
+@@ -66,7 +67,7 @@ dma_apbh: dma-controller@80004000 {
+ 					     <13>, <13>, <13>, <13>;
+ 				#dma-cells = <1>;
+ 				dma-channels = <8>;
+-				clocks = <&clks 15>;
++				clocks = <&clks IMX23_CLK_HBUS>;
+ 			};
+ 
+ 			ecc@80008000 {
+@@ -82,7 +83,7 @@ nand-controller@8000c000 {
+ 				reg-names = "gpmi-nand", "bch";
+ 				interrupts = <56>;
+ 				interrupt-names = "bch";
+-				clocks = <&clks 34>;
++				clocks = <&clks IMX23_CLK_GPMI>;
+ 				clock-names = "gpmi_io";
+ 				dmas = <&dma_apbh 4>;
+ 				dma-names = "rx-tx";
+@@ -92,7 +93,7 @@ nand-controller@8000c000 {
+ 			ssp0: spi@80010000 {
+ 				reg = <0x80010000 0x2000>;
+ 				interrupts = <15>;
+-				clocks = <&clks 33>;
++				clocks = <&clks IMX23_CLK_SSP>;
+ 				dmas = <&dma_apbh 1>;
+ 				dma-names = "rx-tx";
+ 				status = "disabled";
+@@ -425,7 +426,7 @@ dma_apbx: dma-controller@80024000 {
+ 						  "empty", "empty", "empty", "empty";
+ 				#dma-cells = <1>;
+ 				dma-channels = <16>;
+-				clocks = <&clks 16>;
++				clocks = <&clks IMX23_CLK_XBUS>;
+ 			};
+ 
+ 			dcp: crypto@80028000 {
+@@ -445,7 +446,7 @@ efuse@8002c000 {
+ 				#address-cells = <1>;
+ 				#size-cells = <1>;
+ 				reg = <0x8002c000 0x2000>;
+-				clocks = <&clks 15>;
++				clocks = <&clks IMX23_CLK_HBUS>;
+ 			};
+ 
+ 			axi-ahb@8002e000 {
+@@ -457,14 +458,14 @@ lcdif@80030000 {
+ 				compatible = "fsl,imx23-lcdif";
+ 				reg = <0x80030000 2000>;
+ 				interrupts = <46>, <45>;
+-				clocks = <&clks 38>;
++				clocks = <&clks IMX23_CLK_LCDIF>;
+ 				status = "disabled";
+ 			};
+ 
+ 			ssp1: spi@80034000 {
+ 				reg = <0x80034000 0x2000>;
+ 				interrupts = <2>;
+-				clocks = <&clks 33>;
++				clocks = <&clks IMX23_CLK_SSP>;
+ 				dmas = <&dma_apbh 2>;
+ 				dma-names = "rx-tx";
+ 				status = "disabled";
+@@ -530,7 +531,7 @@ lradc: lradc@80050000 {
+ 				interrupts = <36>, <37>, <38>, <39>, <40>,
+ 					     <41>, <42>, <43>, <44>;
+ 				status = "disabled";
+-				clocks = <&clks 26>;
++				clocks = <&clks IMX23_CLK_ADC>;
+ 				#io-channel-cells = <1>;
+ 			};
+ 
+@@ -562,7 +563,7 @@ rtc: rtc@8005c000 {
+ 			pwm: pwm@80064000 {
+ 				compatible = "fsl,imx23-pwm";
+ 				reg = <0x80064000 0x2000>;
+-				clocks = <&clks 30>;
++				clocks = <&clks IMX23_CLK_PWM>;
+ 				#pwm-cells = <2>;
+ 				fsl,pwm-number = <5>;
+ 				status = "disabled";
+@@ -572,14 +573,14 @@ timrot@80068000 {
+ 				compatible = "fsl,imx23-timrot", "fsl,timrot";
+ 				reg = <0x80068000 0x2000>;
+ 				interrupts = <28>, <29>, <30>, <31>;
+-				clocks = <&clks 28>;
++				clocks = <&clks IMX23_CLK_CLK32K>;
+ 			};
+ 
+ 			auart0: serial@8006c000 {
+ 				compatible = "fsl,imx23-auart";
+ 				reg = <0x8006c000 0x2000>;
+ 				interrupts = <24>;
+-				clocks = <&clks 32>;
++				clocks = <&clks IMX23_CLK_UART>;
+ 				dmas = <&dma_apbx 6>, <&dma_apbx 7>;
+ 				dma-names = "rx", "tx";
+ 				status = "disabled";
+@@ -589,7 +590,7 @@ auart1: serial@8006e000 {
+ 				compatible = "fsl,imx23-auart";
+ 				reg = <0x8006e000 0x2000>;
+ 				interrupts = <59>;
+-				clocks = <&clks 32>;
++				clocks = <&clks IMX23_CLK_UART>;
+ 				dmas = <&dma_apbx 8>, <&dma_apbx 9>;
+ 				dma-names = "rx", "tx";
+ 				status = "disabled";
+@@ -599,7 +600,7 @@ duart: serial@80070000 {
+ 				compatible = "arm,pl011", "arm,primecell";
+ 				reg = <0x80070000 0x2000>;
+ 				interrupts = <0>;
+-				clocks = <&clks 32>, <&clks 16>;
++				clocks = <&clks IMX23_CLK_UART>, <&clks IMX23_CLK_XBUS>;
+ 				clock-names = "uart", "apb_pclk";
+ 				status = "disabled";
+ 			};
+@@ -607,7 +608,7 @@ duart: serial@80070000 {
+ 			usbphy0: usbphy@8007c000 {
+ 				compatible = "fsl,imx23-usbphy";
+ 				reg = <0x8007c000 0x2000>;
+-				clocks = <&clks 41>;
++				clocks = <&clks IMX23_CLK_USB_PHY>;
+ 				status = "disabled";
+ 			};
+ 		};
+@@ -625,7 +626,7 @@ usb0: usb@80080000 {
+ 			reg = <0x80080000 0x40000>;
+ 			interrupts = <11>;
+ 			fsl,usbphy = <&usbphy0>;
+-			clocks = <&clks 40>;
++			clocks = <&clks IMX23_CLK_USB>;
+ 			status = "disabled";
+ 		};
+ 	};
+diff --git a/drivers/clk/mxs/clk-imx23.c b/drivers/clk/mxs/clk-imx23.c
+index 8affada39..0cf4d3866 100644
+--- a/drivers/clk/mxs/clk-imx23.c
++++ b/drivers/clk/mxs/clk-imx23.c
+@@ -11,6 +11,7 @@
+ #include <linux/io.h>
+ #include <linux/of.h>
+ #include <linux/of_address.h>
++#include <dt-bindings/clock/imx23-clock.h>
+ #include "clk.h"
+ 
+ static void __iomem *clkctrl;
+@@ -77,21 +78,12 @@ static const char *const sel_io[]   __initconst = { "ref_io", "ref_xtal", };
+ static const char *const cpu_sels[] __initconst = { "cpu_pll", "cpu_xtal", };
+ static const char *const emi_sels[] __initconst = { "emi_pll", "emi_xtal", };
+ 
+-enum imx23_clk {
+-	ref_xtal, pll, ref_cpu, ref_emi, ref_pix, ref_io, saif_sel,
+-	lcdif_sel, gpmi_sel, ssp_sel, emi_sel, cpu, etm_sel, cpu_pll,
+-	cpu_xtal, hbus, xbus, lcdif_div, ssp_div, gpmi_div, emi_pll,
+-	emi_xtal, etm_div, saif_div, clk32k_div, rtc, adc, spdif_div,
+-	clk32k, dri, pwm, filt, uart, ssp, gpmi, spdif, emi, saif,
+-	lcdif, etm, usb, usb_phy,
+-	clk_max
+-};
+-
+-static struct clk *clks[clk_max];
++static struct clk *clks[IMX23_CLK_MAX];
+ static struct clk_onecell_data clk_data;
+ 
+-static enum imx23_clk clks_init_on[] __initdata = {
+-	cpu, hbus, xbus, emi, uart,
++static const unsigned int clks_init_on[] __initdata = {
++	IMX23_CLK_CPU, IMX23_CLK_HBUS, IMX23_CLK_XBUS, IMX23_CLK_EMI,
++	IMX23_CLK_UART,
+ };
+ 
+ static void __init mx23_clocks_init(struct device_node *np)
+@@ -109,48 +101,48 @@ static void __init mx23_clocks_init(struct device_node *np)
+ 
+ 	clk_misc_init();
+ 
+-	clks[ref_xtal] = mxs_clk_fixed("ref_xtal", 24000000);
+-	clks[pll] = mxs_clk_pll("pll", "ref_xtal", PLLCTRL0, 16, 480000000);
+-	clks[ref_cpu] = mxs_clk_ref("ref_cpu", "pll", FRAC, 0);
+-	clks[ref_emi] = mxs_clk_ref("ref_emi", "pll", FRAC, 1);
+-	clks[ref_pix] = mxs_clk_ref("ref_pix", "pll", FRAC, 2);
+-	clks[ref_io] = mxs_clk_ref("ref_io", "pll", FRAC, 3);
+-	clks[saif_sel] = mxs_clk_mux("saif_sel", CLKSEQ, 0, 1, sel_pll, ARRAY_SIZE(sel_pll));
+-	clks[lcdif_sel] = mxs_clk_mux("lcdif_sel", CLKSEQ, 1, 1, sel_pix, ARRAY_SIZE(sel_pix));
+-	clks[gpmi_sel] = mxs_clk_mux("gpmi_sel", CLKSEQ, 4, 1, sel_io, ARRAY_SIZE(sel_io));
+-	clks[ssp_sel] = mxs_clk_mux("ssp_sel", CLKSEQ, 5, 1, sel_io, ARRAY_SIZE(sel_io));
+-	clks[emi_sel] = mxs_clk_mux("emi_sel", CLKSEQ, 6, 1, emi_sels, ARRAY_SIZE(emi_sels));
+-	clks[cpu] = mxs_clk_mux("cpu", CLKSEQ, 7, 1, cpu_sels, ARRAY_SIZE(cpu_sels));
+-	clks[etm_sel] = mxs_clk_mux("etm_sel", CLKSEQ, 8, 1, sel_cpu, ARRAY_SIZE(sel_cpu));
+-	clks[cpu_pll] = mxs_clk_div("cpu_pll", "ref_cpu", CPU, 0, 6, 28);
+-	clks[cpu_xtal] = mxs_clk_div("cpu_xtal", "ref_xtal", CPU, 16, 10, 29);
+-	clks[hbus] = mxs_clk_div("hbus", "cpu", HBUS, 0, 5, 29);
+-	clks[xbus] = mxs_clk_div("xbus", "ref_xtal", XBUS, 0, 10, 31);
+-	clks[lcdif_div] = mxs_clk_div("lcdif_div", "lcdif_sel", PIX, 0, 12, 29);
+-	clks[ssp_div] = mxs_clk_div("ssp_div", "ssp_sel", SSP, 0, 9, 29);
+-	clks[gpmi_div] = mxs_clk_div("gpmi_div", "gpmi_sel", GPMI, 0, 10, 29);
+-	clks[emi_pll] = mxs_clk_div("emi_pll", "ref_emi", EMI, 0, 6, 28);
+-	clks[emi_xtal] = mxs_clk_div("emi_xtal", "ref_xtal", EMI, 8, 4, 29);
+-	clks[etm_div] = mxs_clk_div("etm_div", "etm_sel", ETM, 0, 6, 29);
+-	clks[saif_div] = mxs_clk_frac("saif_div", "saif_sel", SAIF, 0, 16, 29);
+-	clks[clk32k_div] = mxs_clk_fixed_factor("clk32k_div", "ref_xtal", 1, 750);
+-	clks[rtc] = mxs_clk_fixed_factor("rtc", "ref_xtal", 1, 768);
+-	clks[adc] = mxs_clk_fixed_factor("adc", "clk32k", 1, 16);
+-	clks[spdif_div] = mxs_clk_fixed_factor("spdif_div", "pll", 1, 4);
+-	clks[clk32k] = mxs_clk_gate("clk32k", "clk32k_div", XTAL, 26);
+-	clks[dri] = mxs_clk_gate("dri", "ref_xtal", XTAL, 28);
+-	clks[pwm] = mxs_clk_gate("pwm", "ref_xtal", XTAL, 29);
+-	clks[filt] = mxs_clk_gate("filt", "ref_xtal", XTAL, 30);
+-	clks[uart] = mxs_clk_gate("uart", "ref_xtal", XTAL, 31);
+-	clks[ssp] = mxs_clk_gate("ssp", "ssp_div", SSP, 31);
+-	clks[gpmi] = mxs_clk_gate("gpmi", "gpmi_div", GPMI, 31);
+-	clks[spdif] = mxs_clk_gate("spdif", "spdif_div", SPDIF, 31);
+-	clks[emi] = mxs_clk_gate("emi", "emi_sel", EMI, 31);
+-	clks[saif] = mxs_clk_gate("saif", "saif_div", SAIF, 31);
+-	clks[lcdif] = mxs_clk_gate("lcdif", "lcdif_div", PIX, 31);
+-	clks[etm] = mxs_clk_gate("etm", "etm_div", ETM, 31);
+-	clks[usb] = mxs_clk_gate("usb", "usb_phy", DIGCTRL, 2);
+-	clks[usb_phy] = clk_register_gate(NULL, "usb_phy", "pll", 0, PLLCTRL0, 18, 0, &mxs_lock);
++	clks[IMX23_CLK_REF_XTAL] = mxs_clk_fixed("ref_xtal", 24000000);
++	clks[IMX23_CLK_PLL] = mxs_clk_pll("pll", "ref_xtal", PLLCTRL0, 16, 480000000);
++	clks[IMX23_CLK_REF_CPU] = mxs_clk_ref("ref_cpu", "pll", FRAC, 0);
++	clks[IMX23_CLK_REF_EMI] = mxs_clk_ref("ref_emi", "pll", FRAC, 1);
++	clks[IMX23_CLK_REF_PIX] = mxs_clk_ref("ref_pix", "pll", FRAC, 2);
++	clks[IMX23_CLK_REF_IO] = mxs_clk_ref("ref_io", "pll", FRAC, 3);
++	clks[IMX23_CLK_SAIF_SEL] = mxs_clk_mux("saif_sel", CLKSEQ, 0, 1, sel_pll, ARRAY_SIZE(sel_pll));
++	clks[IMX23_CLK_LCDIF_SEL] = mxs_clk_mux("lcdif_sel", CLKSEQ, 1, 1, sel_pix, ARRAY_SIZE(sel_pix));
++	clks[IMX23_CLK_GPMI_SEL] = mxs_clk_mux("gpmi_sel", CLKSEQ, 4, 1, sel_io, ARRAY_SIZE(sel_io));
++	clks[IMX23_CLK_SSP_SEL] = mxs_clk_mux("ssp_sel", CLKSEQ, 5, 1, sel_io, ARRAY_SIZE(sel_io));
++	clks[IMX23_CLK_EMI_SEL] = mxs_clk_mux("emi_sel", CLKSEQ, 6, 1, emi_sels, ARRAY_SIZE(emi_sels));
++	clks[IMX23_CLK_CPU] = mxs_clk_mux("cpu", CLKSEQ, 7, 1, cpu_sels, ARRAY_SIZE(cpu_sels));
++	clks[IMX23_CLK_ETM_SEL] = mxs_clk_mux("etm_sel", CLKSEQ, 8, 1, sel_cpu, ARRAY_SIZE(sel_cpu));
++	clks[IMX23_CLK_CPU_PLL] = mxs_clk_div("cpu_pll", "ref_cpu", CPU, 0, 6, 28);
++	clks[IMX23_CLK_CPU_XTAL] = mxs_clk_div("cpu_xtal", "ref_xtal", CPU, 16, 10, 29);
++	clks[IMX23_CLK_HBUS] = mxs_clk_div("hbus", "cpu", HBUS, 0, 5, 29);
++	clks[IMX23_CLK_XBUS] = mxs_clk_div("xbus", "ref_xtal", XBUS, 0, 10, 31);
++	clks[IMX23_CLK_LCDIF_DIV] = mxs_clk_div("lcdif_div", "lcdif_sel", PIX, 0, 12, 29);
++	clks[IMX23_CLK_SSP_DIV] = mxs_clk_div("ssp_div", "ssp_sel", SSP, 0, 9, 29);
++	clks[IMX23_CLK_GPMI_DIV] = mxs_clk_div("gpmi_div", "gpmi_sel", GPMI, 0, 10, 29);
++	clks[IMX23_CLK_EMI_PLL] = mxs_clk_div("emi_pll", "ref_emi", EMI, 0, 6, 28);
++	clks[IMX23_CLK_EMI_XTAL] = mxs_clk_div("emi_xtal", "ref_xtal", EMI, 8, 4, 29);
++	clks[IMX23_CLK_ETM_DIV] = mxs_clk_div("etm_div", "etm_sel", ETM, 0, 6, 29);
++	clks[IMX23_CLK_SAIF_DIV] = mxs_clk_frac("saif_div", "saif_sel", SAIF, 0, 16, 29);
++	clks[IMX23_CLK_CLK32K_DIV] = mxs_clk_fixed_factor("clk32k_div", "ref_xtal", 1, 750);
++	clks[IMX23_CLK_RTC] = mxs_clk_fixed_factor("rtc", "ref_xtal", 1, 768);
++	clks[IMX23_CLK_ADC] = mxs_clk_fixed_factor("adc", "clk32k", 1, 16);
++	clks[IMX23_CLK_SPDIF_DIV] = mxs_clk_fixed_factor("spdif_div", "pll", 1, 4);
++	clks[IMX23_CLK_CLK32K] = mxs_clk_gate("clk32k", "clk32k_div", XTAL, 26);
++	clks[IMX23_CLK_DRI] = mxs_clk_gate("dri", "ref_xtal", XTAL, 28);
++	clks[IMX23_CLK_PWM] = mxs_clk_gate("pwm", "ref_xtal", XTAL, 29);
++	clks[IMX23_CLK_FILT] = mxs_clk_gate("filt", "ref_xtal", XTAL, 30);
++	clks[IMX23_CLK_UART] = mxs_clk_gate("uart", "ref_xtal", XTAL, 31);
++	clks[IMX23_CLK_SSP] = mxs_clk_gate("ssp", "ssp_div", SSP, 31);
++	clks[IMX23_CLK_GPMI] = mxs_clk_gate("gpmi", "gpmi_div", GPMI, 31);
++	clks[IMX23_CLK_SPDIF] = mxs_clk_gate("spdif", "spdif_div", SPDIF, 31);
++	clks[IMX23_CLK_EMI] = mxs_clk_gate("emi", "emi_sel", EMI, 31);
++	clks[IMX23_CLK_SAIF] = mxs_clk_gate("saif", "saif_div", SAIF, 31);
++	clks[IMX23_CLK_LCDIF] = mxs_clk_gate("lcdif", "lcdif_div", PIX, 31);
++	clks[IMX23_CLK_ETM] = mxs_clk_gate("etm", "etm_div", ETM, 31);
++	clks[IMX23_CLK_USB] = mxs_clk_gate("usb", "usb_phy", DIGCTRL, 2);
++	clks[IMX23_CLK_USB_PHY] = clk_register_gate(NULL, "usb_phy", "pll", 0, PLLCTRL0, 18, 0, &mxs_lock);
+ 
+ 	for (i = 0; i < ARRAY_SIZE(clks); i++)
+ 		if (IS_ERR(clks[i])) {
+diff --git a/include/dt-bindings/clock/imx23-clock.h b/include/dt-bindings/clock/imx23-clock.h
+new file mode 100644
+index 000000000..b03042390
+--- /dev/null
++++ b/include/dt-bindings/clock/imx23-clock.h
+@@ -0,0 +1,54 @@
++/* SPDX-License-Identifier: GPL-2.0-or-later */
++/*
++ * Device tree binding constants for the i.MX23 clock controller.
++ */
++
++#ifndef __DT_BINDINGS_CLOCK_IMX23_H
++#define __DT_BINDINGS_CLOCK_IMX23_H
++
++#define IMX23_CLK_REF_XTAL      0
++#define IMX23_CLK_PLL           1
++#define IMX23_CLK_REF_CPU       2
++#define IMX23_CLK_REF_EMI       3
++#define IMX23_CLK_REF_PIX       4
++#define IMX23_CLK_REF_IO        5
++#define IMX23_CLK_SAIF_SEL      6
++#define IMX23_CLK_LCDIF_SEL     7
++#define IMX23_CLK_GPMI_SEL      8
++#define IMX23_CLK_SSP_SEL       9
++#define IMX23_CLK_EMI_SEL       10
++#define IMX23_CLK_CPU           11
++#define IMX23_CLK_ETM_SEL       12
++#define IMX23_CLK_CPU_PLL       13
++#define IMX23_CLK_CPU_XTAL      14
++#define IMX23_CLK_HBUS          15
++#define IMX23_CLK_XBUS          16
++#define IMX23_CLK_LCDIF_DIV     17
++#define IMX23_CLK_SSP_DIV       18
++#define IMX23_CLK_GPMI_DIV      19
++#define IMX23_CLK_EMI_PLL       20
++#define IMX23_CLK_EMI_XTAL      21
++#define IMX23_CLK_ETM_DIV       22
++#define IMX23_CLK_SAIF_DIV      23
++#define IMX23_CLK_CLK32K_DIV    24
++#define IMX23_CLK_RTC           25
++#define IMX23_CLK_ADC           26
++#define IMX23_CLK_SPDIF_DIV     27
++#define IMX23_CLK_CLK32K        28
++#define IMX23_CLK_DRI           29
++#define IMX23_CLK_PWM           30
++#define IMX23_CLK_FILT          31
++#define IMX23_CLK_UART          32
++#define IMX23_CLK_SSP           33
++#define IMX23_CLK_GPMI          34
++#define IMX23_CLK_SPDIF         35
++#define IMX23_CLK_EMI           36
++#define IMX23_CLK_SAIF          37
++#define IMX23_CLK_LCDIF         38
++#define IMX23_CLK_ETM           39
++#define IMX23_CLK_USB           40
++#define IMX23_CLK_USB_PHY       41
++
++#define IMX23_CLK_MAX           42
++
++#endif /* __DT_BINDINGS_CLOCK_IMX23_H */

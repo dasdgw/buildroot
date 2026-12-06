@@ -1,32 +1,27 @@
-From 2830bc0724039c2dc8020fad7117b222f5fa9325 Mon Sep 17 00:00:00 2001
-From: dasdgw <michifrank2@gmx.de>
-Date: Fri, 28 Jan 2022 13:30:21 +0100
-Subject: [PATCH 2/2] add chumby falconwing device tree
 
 ---
- arch/arm/boot/dts/Makefile         |   1 +
- arch/arm/boot/dts/imx23-chumby.dts | 263 +++++++++++++++++++++++++++++
- 2 files changed, 264 insertions(+)
- create mode 100644 arch/arm/boot/dts/imx23-chumby.dts
+ arch/arm/boot/dts/nxp/mxs/Makefile         |   1 +
+ arch/arm/boot/dts/nxp/mxs/imx23-chumby.dts | 381 +++++++++++++++++++++++++++++
+ 2 files changed, 382 insertions(+)
+ create mode 100644 arch/arm/boot/dts/nxp/mxs/imx23-chumby.dts
 
-diff --git a/arch/arm/boot/dts/Makefile b/arch/arm/boot/dts/Makefile
-index 0de64f237..1a6ade647 100644
---- a/arch/arm/boot/dts/Makefile
-+++ b/arch/arm/boot/dts/Makefile
-@@ -744,6 +744,7 @@ dtb-$(CONFIG_SOC_VF610) += \
- 	vf610-zii-ssmb-dtu.dtb \
- 	vf610-zii-ssmb-spu3.dtb
+diff --git a/arch/arm/boot/dts/nxp/mxs/Makefile b/arch/arm/boot/dts/nxp/mxs/Makefile
+index a430d04..0d992de 100644
+--- a/arch/arm/boot/dts/nxp/mxs/Makefile
++++ b/arch/arm/boot/dts/nxp/mxs/Makefile
+@@ -1,5 +1,6 @@
+ # SPDX-License-Identifier: GPL-2.0
  dtb-$(CONFIG_ARCH_MXS) += \
 +	imx23-chumby.dtb \
  	imx23-evk.dtb \
  	imx23-olinuxino.dtb \
  	imx23-sansa.dtb \
-diff --git a/arch/arm/boot/dts/imx23-chumby.dts b/arch/arm/boot/dts/imx23-chumby.dts
+diff --git a/arch/arm/boot/dts/nxp/mxs/imx23-chumby.dts b/arch/arm/boot/dts/nxp/mxs/imx23-chumby.dts
 new file mode 100644
-index 000000000..54ec54fa0
+index 0000000..324d8fb
 --- /dev/null
-+++ b/arch/arm/boot/dts/imx23-chumby.dts
-@@ -0,0 +1,263 @@
++++ b/arch/arm/boot/dts/nxp/mxs/imx23-chumby.dts
+@@ -0,0 +1,384 @@
 +// SPDX-License-Identifier: GPL-2.0+
 +//
 +// Copyright 2012 Freescale Semiconductor, Inc.
@@ -35,6 +30,7 @@ index 000000000..54ec54fa0
 +//chumby schematic datapoints
 +//B3 - pswitch (reboot input?)
 +//GMPI_D08 - CPU AUD ENA       - gpio0.8 - sound amp shutdown active low
++//					  (driven high by amp_en_hog below)
 +//GPMI_D11 - Headphone Detect  - gpio0.11
 +//GPMI_D12 - Local 5V On       - gpio0.12
 +//GPMI_D14 - CP to HOST UART   - gpio0.14
@@ -44,14 +40,17 @@ index 000000000..54ec54fa0
 +//PWM2 - BACKLIGHT             - gpio1.28
 +//PWM3 - ACCEL INT / OSC TO FM - gpio1.29 - active high?
 +//PWM4 - CHUMBY BEND
-+//AUART1_TX - J8 - HUB RESET   - gpio0.29 - active low pullup high
-+//AUART1_CTS - G7 - USB PWRENA - gpio0.26 - active low
++//AUART1_TX - J8 - HUB RESET   - gpio0.29 - held high (out of reset) by hub_nreset_hog below
++//AUART1_CTS - G7 - USB PWRENA - gpio0.26 - driven high by reg_usb0_vbus below (barebox: "USB power (active high)")
 +//AUART1_RTS - H7 - LCD DET    - gpio0.27 - LCD pin 11 is NC, so - input?
-+//gpio1 18 - lcd reset  - active low pulled down
++//gpio1 18 - lcd reset  - held high (LCD out of reset) by lcd_reset_hog below
 +//gpio1 23 - lcd enable - active high pulled down
 +
 +/dts-v1/;
++#include <dt-bindings/gpio/gpio.h>
++#include <dt-bindings/input/linux-event-codes.h>
 +#include "imx23.dtsi"
++#include "imx23-audio.dtsi"
 +
 +/ {
 +	model = "Blue Octy Chumby One (Falconwing)";
@@ -128,13 +127,48 @@ index 000000000..54ec54fa0
 +						MX23_PAD_AUART1_CTS__GPIO_0_26 /* Hub pwr */
 +						MX23_PAD_AUART1_TX__GPIO_0_29 /* Hub nreset */
 +						MX23_PAD_LCD_RESET__GPIO_1_18
++						MX23_PAD_GPMI_D08__GPIO_0_8 /* CPU AUD ENA */
 +					>;
-+					gpio-hog;
-+					output-high;
++					/* mux-only group: in 6.6 a gpio-hog/output-high here is
++					 * inert (see the hog children under &gpio0/&gpio1 at the
++					 * end of this file); pad mux and electrical settings stay. */
 +					fsl,drive-strength = <MXS_DRIVE_4mA>;
 +					fsl,voltage = <MXS_VOLTAGE_HIGH>;
 +					//fsl,pull-up = <MXS_PULL_DISABLE>;
 +					fsl,pull-up = <MXS_PULL_ENABLE>;
++			};
++
++			rotary_pins_a: rotary@1 {
++				reg = <1>;
++				/* Volume knob quadrature inputs: mux the TIMROT pads to
++				 * GPIO so the generic rotary-encoder driver can scan
++				 * them (the TIMROT counter itself is unused). Pull-ups
++				 * enabled; verify on hardware (see ticket 06). */
++				fsl,pinmux-ids = <
++					MX23_PAD_ROTARYA__GPIO_2_7 /* knob A */
++					MX23_PAD_ROTARYB__GPIO_2_8 /* knob B */
++				>;
++				fsl,drive-strength = <MXS_DRIVE_4mA>;
++				fsl,voltage = <MXS_VOLTAGE_HIGH>;
++				fsl,pull-up = <MXS_PULL_ENABLE>;
++			};
++
++			buttons_pins_a: buttons@2 {
++				reg = <2>;
++				/* Front buttons (ticket 07): GPMI pads and PWM4 muxed to
++				 * GPIO for the gpio-keys node below. Pull-ups enabled so
++				 * unconnected floating inputs read high (inactive with
++				 * active-low keys); verify per key on hardware. */
++				fsl,pinmux-ids = <
++					MX23_PAD_GPMI_WPN__GPIO_0_23 /* DOWN */
++					MX23_PAD_GPMI_WRN__GPIO_0_24 /* UP */
++					MX23_PAD_GPMI_RDN__GPIO_0_25 /* RIGHT */
++					MX23_PAD_PWM4__GPIO_1_30 /* BEND/ENTER */
++					MX23_PAD_GPMI_CE0N__GPIO_2_28 /* LEFT */
++				>;
++				fsl,drive-strength = <MXS_DRIVE_4mA>;
++				fsl,voltage = <MXS_VOLTAGE_HIGH>;
++				fsl,pull-up = <MXS_PULL_ENABLE>;
 +			};
 +
 +			lcdif_18bit_pins_a: lcdif-18bit@0 {
@@ -227,25 +261,6 @@ index 000000000..54ec54fa0
 +				status = "okay";
 +			};
 +
-+			codec: mxs-builtin-codec {
-+				compatible = "fsl,mxs-builtin-codec";
-+				reg = <0x80048000 0x2000>, <0x8004c000 0x2000>,
-+					<0x8005c000 0x2000>;
-+				reg-names = "audioout", "audioin", "rtc";
-+				clocks = <&clks 31>;
-+				clock-names = "filt";
-+			};
-+
-+			platform_dai: mxs-builtin-cpu-dai {
-+				compatible = "fsl,mxs-builtin-cpu-dai";
-+				reg = <0x80048000 0x2000>, <0x8004c000 0x2000>,
-+				<0x8005c000 0x2000>;
-+				reg-names = "audioout", "audioin", "rtc";
-+				interrupts = <8 6 4>;
-+				dmas = <&dma_apbx 0>, <&dma_apbx 1>;
-+				dma-names = "rx", "tx";
-+			};
-+
 +		};
 +	};
 +
@@ -283,13 +298,113 @@ index 000000000..54ec54fa0
 +		default-brightness-level = <7>;
 +	};
 +
-+	mxs-builtin-audio {
-+		compatible = "fsl,mxs-builtin-audio";
-+		audio-codec = <&codec>;
-+		cpu-dai = <&platform_dai>;
++	/* Volume knob: quadrature encoder on the TIMROT pads muxed to GPIO
++	 * above. Relative-axis mode emits +/-1 on a relative axis per detent;
++	 * mapping turns to amixer volume is a userspace concern (ticket 06).
++	 * Encoding/pull-ups/steps-per-period need hardware verification. */
++	rotary-encoder {
++		compatible = "rotary-encoder";
++		pinctrl-names = "default";
++		pinctrl-0 = <&rotary_pins_a>;
++		gpios = <&gpio2 7 GPIO_ACTIVE_HIGH>, /* ROTARYA, MSB */
++			<&gpio2 8 GPIO_ACTIVE_HIGH>; /* ROTARYB */
++		linux,axis = <1>; /* REL_Y */
++		rotary-encoder,encoding = "gray";
++		rotary-encoder,relative-axis;
++	};
++
++	/* Front buttons (ticket 07). Pin mapping inferred from the vendor
++	 * chumby_bend.c driver (active low); only two physical pushbutton
++	 * elements exist per the iFixit teardown, so some keys may be
++	 * unconnected - pull-ups keep floating inputs inactive. Verify each
++	 * key on hardware and correct the mapping in the ticket Comments. */
++	buttons {
++		compatible = "gpio-keys";
++		pinctrl-names = "default";
++		pinctrl-0 = <&buttons_pins_a>;
++		debounce-interval = <30>;
++
++		up {
++			label = "Up";
++			gpios = <&gpio0 24 GPIO_ACTIVE_LOW>;
++			linux,code = <KEY_UP>;
++		};
++
++		down {
++			label = "Down";
++			gpios = <&gpio0 23 GPIO_ACTIVE_LOW>;
++			linux,code = <KEY_DOWN>;
++		};
++
++		left {
++			label = "Left";
++			gpios = <&gpio2 28 GPIO_ACTIVE_LOW>;
++			linux,code = <KEY_LEFT>;
++		};
++
++		right {
++			label = "Right";
++			gpios = <&gpio0 25 GPIO_ACTIVE_LOW>;
++			linux,code = <KEY_RIGHT>;
++		};
++
++		enter {
++			/* No '/' in the label: gpio-keys uses it as the IRQ handler
++			 * name under /proc/irq/<n>/, where it would be an invalid
++			 * path component and trip __xlate_proc_name(). */
++			label = "Bend Enter";
++			gpios = <&gpio1 30 GPIO_ACTIVE_LOW>;
++			linux,code = <KEY_ENTER>;
++		};
 +	};
 +
 +};
++
++/*
++ * Hold the board's control lines in their intended states.
++ *
++ * In 6.6 the gpio-hog property is only honored for children of the gpio
++ * controller node (see of_gpiochip_scan_gpios in drivers/gpio/gpiolib-of.c);
++ * a gpio-hog inside a pinctrl group like hog_pins_a above is mux-only and its
++ * output-high never takes effect. Every line that must be held in a known
++ * state therefore gets a real hog child under &gpio0/&gpio1 here; hog_pins_a
++ * only muxes the pads to GPIO.
++ *
++ * Intended states per barebox arch/arm/boards/chumby_falconwing/falconwing.c
++ * (and the working 5.16 device tree, whose hog did drive these lines high):
++ * - CPU AUD ENA (gpio0.8): high enables the speaker amplifier (shutdown is
++ *   active-low).
++ * - USB hub nreset (gpio0.29): high brings the hub out of reset.
++ * - LCD reset (gpio1.18): high takes the display out of reset.
++ * - USB hub PWRENA (gpio0.26) is deliberately NOT hogged: the line is owned
++ *   by the reg_usb0_vbus fixed regulator above, which drives it high when
++ *   usb0 probes in host mode - the same end state barebox reaches in
++ *   falconwing_init_usb(). A hog here would fight the regulator's gpio
++ *   request and break USB host.
++ */
++&gpio0 {
++	amp_en_hog: amp-en-hog {
++		gpio-hog;
++		gpios = <8 GPIO_ACTIVE_HIGH>;
++		output-high;
++		line-name = "cpu-aud-ena";
++	};
++
++	hub_nreset_hog: hub-nreset-hog {
++		gpio-hog;
++		gpios = <29 GPIO_ACTIVE_HIGH>;
++		output-high;
++		line-name = "usb-hub-nreset";
++	};
++};
++
++&gpio1 {
++	lcd_reset_hog: lcd-reset-hog {
++		gpio-hog;
++		gpios = <18 GPIO_ACTIVE_HIGH>;
++		output-high;
++		line-name = "lcd-reset";
++	};
++};
 -- 
-2.25.1
-
+2.43.0

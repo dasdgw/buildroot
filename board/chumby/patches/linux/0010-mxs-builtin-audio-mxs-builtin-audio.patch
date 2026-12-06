@@ -1,0 +1,384 @@
+From 724f27d08669ebc389854e03ad91709e310ed4c4 Mon Sep 17 00:00:00 2001
+From: "Michal Ulianko michal.ulianko@gmail.com" <michal.ulianko@gmail.com>
+Date: Fri, 4 Dec 2026 21:27:14 +0100
+Subject: [PATCH 08/15] mxs-builtin-audio: mxs-builtin-audio
+
+Vendored from xaelsouth/buildroot branch feature/imx23,
+board/freescale/common/patches/linux/6.6.143/0008-mxs-builtin-audio.patch.
+Part of the mxs-builtin-audio series for the i.MX233 built-in codec.
+
+Signed-off-by: Michal Ulianko <michal.ulianko@gmail.com>
+---
+ sound/soc/codecs/mxs-builtin-codec.c |   6 -
+ sound/soc/mxs/mxs-builtin-dai.c      | 188 +++++++++++++++------------
+ sound/soc/mxs/mxs-builtin-pcm.c      |   7 +-
+ sound/soc/mxs/mxs-builtin-pcm.h      |  24 ++++
+ 4 files changed, 132 insertions(+), 93 deletions(-)
+
+diff --git a/sound/soc/codecs/mxs-builtin-codec.c b/sound/soc/codecs/mxs-builtin-codec.c
+index 2bdc3ed04..8c3347a9d 100644
+--- a/sound/soc/codecs/mxs-builtin-codec.c
++++ b/sound/soc/codecs/mxs-builtin-codec.c
+@@ -333,17 +333,11 @@ mxs_codec_dac_power_on(struct mxs_adc_priv *mxs_adc)
+ 	/* Mute speaker amp */
+ 	__raw_writel(BM_AUDIOOUT_SPEAKERCTRL_MUTE,
+ 		      mxs_adc->aout_base + HW_AUDIOOUT_SPEAKERCTRL_SET);
+-	/* Enable the audioout */
+-	 __raw_writel(BM_AUDIOOUT_CTRL_RUN,
+-			mxs_adc->aout_base + HW_AUDIOOUT_CTRL_SET);
+ }
+ 
+ static void
+ mxs_codec_dac_power_down(struct mxs_adc_priv *mxs_adc)
+ {
+-	/* Disable the audioout */
+-	 __raw_writel(BM_AUDIOOUT_CTRL_RUN,
+-		mxs_adc->aout_base + HW_AUDIOOUT_CTRL_CLR);
+ 	/* Disable class AB */
+ 	__raw_writel(BM_AUDIOOUT_ANACTRL_HP_CLASSAB,
+ 			mxs_adc->aout_base + HW_AUDIOOUT_ANACTRL_CLR);
+diff --git a/sound/soc/mxs/mxs-builtin-dai.c b/sound/soc/mxs/mxs-builtin-dai.c
+index 3901de7ec..18ad29c49 100644
+--- a/sound/soc/mxs/mxs-builtin-dai.c
++++ b/sound/soc/mxs/mxs-builtin-dai.c
+@@ -27,25 +27,8 @@
+ 
+ static int mxs_dai_probe(struct snd_soc_dai *dai);
+ 
+-#define ADC_VOLUME_MIN  0x37
+-
+ /* TODO Use codec IO function soc snd write etc, instead of __writel __readl */
+ 
+-struct mxs_irq_data {
+-	int playback;
+-};
+-
+-struct mxs_adc_priv {
+-	struct mxs_irq_data adc_err_irq_data;
+-	struct mxs_irq_data dac_err_irq_data;
+-	int dma_adc_err_irq;
+-	int dma_dac_err_irq;
+-	int hp_short_irq;
+-	void __iomem *audioin_base;
+-	void __iomem *audioout_base;
+-	struct device *dev;
+-};
+-
+ typedef struct {
+ 	struct work_struct work;
+ 	struct timer_list timer;
+@@ -135,8 +118,8 @@ static void mxs_adc_ramp_work(struct work_struct *work)
+ 	reg1 = reg1 & ~BM_AUDIOIN_ADCVOLUME_VOLUME_RIGHT;
+ 	/* minimize adc volume */
+ 	reg2 = reg1 |
+-		BF_AUDIOIN_ADCVOLUME_VOLUME_LEFT(ADC_VOLUME_MIN) |
+-		BF_AUDIOIN_ADCVOLUME_VOLUME_RIGHT(ADC_VOLUME_MIN);
++		BF_AUDIOIN_ADCVOLUME_VOLUME_LEFT(MXS_ADC_MINVOLUME) |
++		BF_AUDIOIN_ADCVOLUME_VOLUME_RIGHT(MXS_ADC_MINVOLUME);
+ 	__raw_writel(reg2,
+ 		mxs_adc->audioin_base + HW_AUDIOIN_ADCVOLUME);
+ 	msleep(1);
+@@ -147,7 +130,7 @@ static void mxs_adc_ramp_work(struct work_struct *work)
+ 		BP_AUDIOIN_ADCVOLUME_VOLUME_RIGHT;
+ 
+ 	/* fade in adc vol */
+-	for (i = ADC_VOLUME_MIN; (i < l) || (i < r);) {
++	for (i = MXS_ADC_MINVOLUME; (i < l) || (i < r);) {
+ 		i += 0x8;
+ 		ll = i < l ? i : l;
+ 		rr = i < r ? i : r;
+@@ -254,25 +237,34 @@ static irqreturn_t mxs_err_irq(int irq, void *dev_id)
+ 		dev_warn(mxs_adc->dev, "%s underflow detected\n",
+ 				playback ? "DAC" : "ADC");
+ 
+-		if (playback)
++		if (playback) {
+ 			__raw_writel(BM_AUDIOOUT_CTRL_FIFO_UNDERFLOW_IRQ,
+ 				mxs_adc->audioout_base + HW_AUDIOOUT_CTRL_CLR);
+-		else
++			mxs_adc->fifo_underflow_out++;
++		}
++		else {
+ 			__raw_writel(BM_AUDIOIN_CTRL_FIFO_UNDERFLOW_IRQ,
+ 				mxs_adc->audioin_base + HW_AUDIOIN_CTRL_CLR);
++			mxs_adc->fifo_underflow_in++;
++		}
+ 
+ 	} else if (ctrl_reg & overflow_mask) {
+ 		dev_err(mxs_adc->dev, "%s overflow detected\n",
+ 				playback ? "DAC" : "ADC");
+ 
+-		if (playback)
++		if (playback) {
+ 			__raw_writel(BM_AUDIOOUT_CTRL_FIFO_OVERFLOW_IRQ,
+ 				mxs_adc->audioout_base + HW_AUDIOOUT_CTRL_CLR);
+-		else
++			mxs_adc->fifo_overflow_out++;
++		}
++		else {
+ 			__raw_writel(BM_AUDIOIN_CTRL_FIFO_OVERFLOW_IRQ,
+ 				mxs_adc->audioin_base + HW_AUDIOIN_CTRL_CLR);
++			mxs_adc->fifo_overflow_in++;
++		}
+ 	} else {
+ 		dev_err(mxs_adc->dev, "Unknown DAC error interrupt\n");
++		mxs_adc->unknown_error++;
+ 	}
+ 
+ 	return IRQ_HANDLED;
+@@ -297,79 +289,114 @@ static void mxs_dump_registers(struct mxs_adc_priv *mxs_adc,
+ 	dev_info(mxs_adc->dev, "anaclk:%x\n", __raw_readl(mxs_adc->audioout_base + HW_AUDIOOUT_ANACLKCTRL));
+ }
+ 
++static void mxs_trigger_start(int playback, struct mxs_adc_priv *mxs_adc)
++{
++	if (playback) {
++		__raw_writel(BM_AUDIOOUT_CTRL_FIFO_UNDERFLOW_IRQ |
++					 BM_AUDIOOUT_CTRL_FIFO_OVERFLOW_IRQ |
++					 BM_AUDIOOUT_CTRL_FIFO_ERROR_IRQ_EN,
++			mxs_adc->audioout_base + HW_AUDIOOUT_CTRL_CLR);
++
++		/* enable the fifo error interrupt */
++		__raw_writel(BM_AUDIOOUT_CTRL_FIFO_ERROR_IRQ_EN |
++					 BM_AUDIOOUT_CTRL_RUN,
++				mxs_adc->audioout_base + HW_AUDIOOUT_CTRL_SET);
++
++		mxs_dac_schedule_ramp_work((struct delayed_work *) &dac_ramp_work);
++	} else {
++		__raw_writel(BM_AUDIOIN_CTRL_RUN,
++			mxs_adc->audioin_base + HW_AUDIOIN_CTRL_SET);
++		udelay(100);
++
++		mxs_adc_schedule_ramp_work((struct delayed_work *) &adc_ramp_work);
++	}
++}
++
++static void mxs_trigger_stop(int playback, struct mxs_adc_priv *mxs_adc)
++{
++	if (playback) {
++		if (dac_ramp_done == 0) {
++			cancel_delayed_work((struct delayed_work *) &dac_ramp_work);
++			dac_ramp_done = 1;
++		}
++		__raw_writel(BM_AUDIOOUT_HPVOL_MUTE,
++			mxs_adc->audioout_base + HW_AUDIOOUT_HPVOL_SET);
++		__raw_writel(BM_AUDIOOUT_SPEAKERCTRL_MUTE,
++			mxs_adc->audioout_base + HW_AUDIOOUT_SPEAKERCTRL_SET);
++
++		/* Don't clear BM_AUDIOOUT_CTRL_RUN! It will distort the sound
++			and potentially hang DMA channel. */
++		__raw_writel(BM_AUDIOOUT_CTRL_FIFO_UNDERFLOW_IRQ |
++					 BM_AUDIOOUT_CTRL_FIFO_OVERFLOW_IRQ |
++					 BM_AUDIOOUT_CTRL_FIFO_ERROR_IRQ_EN,
++			mxs_adc->audioout_base + HW_AUDIOOUT_CTRL_CLR);
++	} else {
++		if (adc_ramp_done == 0) {
++			cancel_delayed_work((struct delayed_work *) &adc_ramp_work);
++			adc_ramp_done = 1;
++		}
++
++		__raw_writel(BM_AUDIOIN_CTRL_RUN,
++			mxs_adc->audioin_base + HW_AUDIOIN_CTRL_CLR);
++	}
++}
++
+ static int mxs_trigger(struct snd_pcm_substream *substream,
+ 						int cmd,
+ 						struct snd_soc_dai *cpu_dai)
+ {
+ 	struct mxs_adc_priv *mxs_adc = snd_soc_dai_get_drvdata(cpu_dai);
+-	int playback = substream->stream == SNDRV_PCM_STREAM_PLAYBACK ? 1 : 0;
+ 	struct dma_chan *chan = snd_dmaengine_pcm_get_chan(substream);
++	int playback = substream->stream == SNDRV_PCM_STREAM_PLAYBACK ? 1 : 0;
+ 	int ret = 0;
+ 
+ 	switch (cmd) {
+ 	case SNDRV_PCM_TRIGGER_START:
+ 		dev_dbg(mxs_adc->dev, "SNDRV_PCM_TRIGGER_START\n");
+-		//mxs_dump_registers(mxs_adc, "SNDRV_PCM_TRIGGER_START");
+-		if (playback) {
+-			__raw_writel(BM_AUDIOOUT_CTRL_FIFO_UNDERFLOW_IRQ |
+-						 BM_AUDIOOUT_CTRL_FIFO_OVERFLOW_IRQ |
+-						 BM_AUDIOOUT_CTRL_FIFO_ERROR_IRQ_EN,
+-				mxs_adc->audioout_base + HW_AUDIOOUT_CTRL_CLR);
+-		}
+-		fallthrough;
+-	case SNDRV_PCM_TRIGGER_RESUME:
+-		fallthrough;
+-	case SNDRV_PCM_TRIGGER_PAUSE_RELEASE:
+-		if (playback) {
+-			/* enable the fifo error interrupt */
+-			__raw_writel(BM_AUDIOOUT_CTRL_FIFO_ERROR_IRQ_EN |
+-						 BM_AUDIOOUT_CTRL_RUN,
+-					mxs_adc->audioout_base + HW_AUDIOOUT_CTRL_SET);
++		mxs_trigger_start(playback, mxs_adc);
++		break;
+ 
+-			mxs_dac_schedule_ramp_work((struct delayed_work *) &dac_ramp_work);
+-		} else {
+-			__raw_writel(BM_AUDIOIN_CTRL_RUN,
+-				mxs_adc->audioin_base + HW_AUDIOIN_CTRL_SET);
+-			udelay(100);
++	case SNDRV_PCM_TRIGGER_RESUME:
++		dev_dbg(mxs_adc->dev, "SNDRV_PCM_TRIGGER_RESUME\n");
++		dmaengine_resume(chan);
++		mxs_trigger_start(playback, mxs_adc);
++		break;
+ 
+-			mxs_adc_schedule_ramp_work((struct delayed_work *) &adc_ramp_work);
+-		}
++	case SNDRV_PCM_TRIGGER_PAUSE_RELEASE:
++		dev_dbg(mxs_adc->dev, "SNDRV_PCM_TRIGGER_PAUSE_RELEASE\n");
++		dmaengine_resume(chan);
++		mxs_trigger_start(playback, mxs_adc);
+ 		break;
+ 
+ 	case SNDRV_PCM_TRIGGER_STOP:
+ 		dev_dbg(mxs_adc->dev, "SNDRV_PCM_TRIGGER_STOP\n");
+-		//mxs_dump_registers(mxs_adc, "SNDRV_PCM_TRIGGER_STOP");
+-		fallthrough;
++		dmaengine_terminate_async(chan);
++		mxs_trigger_stop(playback, mxs_adc);
++		break;
++
+ 	case SNDRV_PCM_TRIGGER_SUSPEND:
+-		fallthrough;
+-	case SNDRV_PCM_TRIGGER_PAUSE_PUSH:
++		dev_dbg(mxs_adc->dev, "SNDRV_PCM_TRIGGER_SUSPEND\n");
++		dmaengine_pause(chan);
++		mxs_trigger_stop(playback, mxs_adc);
+ 		if (playback) {
+-			if (dac_ramp_done == 0) {
+-				cancel_delayed_work((struct delayed_work *) &dac_ramp_work);
+-				dac_ramp_done = 1;
+-			}
+-			__raw_writel(BM_AUDIOOUT_HPVOL_MUTE,
+-				mxs_adc->audioout_base + HW_AUDIOOUT_HPVOL_SET);
+-			__raw_writel(BM_AUDIOOUT_SPEAKERCTRL_MUTE,
+-				mxs_adc->audioout_base + HW_AUDIOOUT_SPEAKERCTRL_SET);
+-
+-			/* Don't clear BM_AUDIOOUT_CTRL_RUN! It will distort the sound
+-				and potentially hang DMA channel. */
+-			__raw_writel(BM_AUDIOOUT_CTRL_FIFO_UNDERFLOW_IRQ |
+-						 BM_AUDIOOUT_CTRL_FIFO_OVERFLOW_IRQ |
+-						 BM_AUDIOOUT_CTRL_FIFO_ERROR_IRQ_EN,
+-				mxs_adc->audioout_base + HW_AUDIOOUT_CTRL_CLR);
+-		} else {
+-			if (adc_ramp_done == 0) {
+-				cancel_delayed_work((struct delayed_work *) &adc_ramp_work);
+-				adc_ramp_done = 1;
+-			}
+-
+-			__raw_writel(BM_AUDIOIN_CTRL_RUN,
+-				mxs_adc->audioin_base + HW_AUDIOIN_CTRL_CLR);
++				__raw_writel(BM_AUDIOOUT_CTRL_FIFO_UNDERFLOW_IRQ |
++							 BM_AUDIOOUT_CTRL_FIFO_OVERFLOW_IRQ |
++							 BM_AUDIOOUT_CTRL_FIFO_ERROR_IRQ_EN |
++							 BM_AUDIOOUT_CTRL_RUN,
++					mxs_adc->audioout_base + HW_AUDIOOUT_CTRL_CLR);
+ 		}
+-		if (chan) {
+-			ret = dmaengine_terminate_async(chan);
++		break;
++
++	case SNDRV_PCM_TRIGGER_PAUSE_PUSH:
++		dev_dbg(mxs_adc->dev, "SNDRV_PCM_TRIGGER_PAUSE_PUSH\n");
++		dmaengine_pause(chan);
++		mxs_trigger_stop(playback, mxs_adc);
++		if (playback) {
++				__raw_writel(BM_AUDIOOUT_CTRL_FIFO_UNDERFLOW_IRQ |
++							 BM_AUDIOOUT_CTRL_FIFO_OVERFLOW_IRQ |
++							 BM_AUDIOOUT_CTRL_FIFO_ERROR_IRQ_EN |
++							 BM_AUDIOOUT_CTRL_RUN,
++					mxs_adc->audioout_base + HW_AUDIOOUT_CTRL_CLR);
+ 		}
+ 		break;
+ 
+@@ -425,8 +452,7 @@ static void mxs_shutdown(struct snd_pcm_substream *substream,
+ 	int playback = substream->stream == SNDRV_PCM_STREAM_PLAYBACK ? 1 : 0;
+ 	struct dma_chan *chan = snd_dmaengine_pcm_get_chan(substream);
+ 
+-	if (chan)
+-		(void)dmaengine_terminate_sync(chan);
++	dmaengine_terminate_sync(chan);
+ 
+ 	/* Disable error interrupt */
+ 	if (playback) {
+@@ -443,9 +469,6 @@ static void mxs_shutdown(struct snd_pcm_substream *substream,
+ 	}
+ }
+ 
+-#define MXS_ADC_RATES	SNDRV_PCM_RATE_8000_192000
+-#define MXS_ADC_FORMATS	(SNDRV_PCM_FMTBIT_S16_LE | SNDRV_PCM_FMTBIT_S32_LE)
+-
+ static const struct snd_soc_dai_ops mxs_adc_dai_ops = {
+ 	.probe = mxs_dai_probe,
+ 	.startup = mxs_startup,
+@@ -455,7 +478,6 @@ static const struct snd_soc_dai_ops mxs_adc_dai_ops = {
+ 
+ static int mxs_dai_probe(struct snd_soc_dai *dai)
+ {
+-	// TODO This does not make any sense.
+ 	struct mxs_adc_priv *mxs_adc = dev_get_drvdata(dai->dev);
+ 
+ 	snd_soc_dai_set_drvdata(dai, mxs_adc);
+diff --git a/sound/soc/mxs/mxs-builtin-pcm.c b/sound/soc/mxs/mxs-builtin-pcm.c
+index 127abf4ca..a192f427f 100644
+--- a/sound/soc/mxs/mxs-builtin-pcm.c
++++ b/sound/soc/mxs/mxs-builtin-pcm.c
+@@ -43,9 +43,8 @@ static const struct snd_pcm_hardware snd_mxs_hardware = {
+ 							SNDRV_PCM_INFO_PAUSE |
+ 							SNDRV_PCM_INFO_RESUME |
+ 							SNDRV_PCM_INFO_INTERLEAVED,
+-	.formats			=	SNDRV_PCM_FMTBIT_S16_LE |
+-							SNDRV_PCM_FMTBIT_S32_LE,
+-	.rates				=	SNDRV_PCM_RATE_8000_192000,
++	.formats			=	MXS_ADC_FORMATS,
++	.rates				=	MXS_ADC_RATES,
+ 	.channels_min		= 2,
+ 	.channels_max		= 2,
+ 	.period_bytes_min	=  4096,
+@@ -58,7 +57,7 @@ static const struct snd_pcm_hardware snd_mxs_hardware = {
+ 
+ static const struct snd_dmaengine_pcm_config mxs_dmaengine_pcm_config = {
+ 	.pcm_hardware = &snd_mxs_hardware,
+-	.prealloc_buffer_size = 64 * 1024,
++	.prealloc_buffer_size = 256 * 1024,
+ };
+ 
+ int mxs_adc_pcm_platform_register(struct device *dev)
+diff --git a/sound/soc/mxs/mxs-builtin-pcm.h b/sound/soc/mxs/mxs-builtin-pcm.h
+index 2fba10908..681d6e493 100644
+--- a/sound/soc/mxs/mxs-builtin-pcm.h
++++ b/sound/soc/mxs/mxs-builtin-pcm.h
+@@ -19,6 +19,30 @@
+ #ifndef _MXS_PCM_H
+ #define _MXS_PCM_H
+ 
++#define MXS_ADC_RATES	SNDRV_PCM_RATE_8000_192000
++#define MXS_ADC_FORMATS	(SNDRV_PCM_FMTBIT_S16_LE | SNDRV_PCM_FMTBIT_S32_LE)
++#define MXS_ADC_MINVOLUME	0x37
++
++struct mxs_irq_data {
++	int playback;
++};
++
++struct mxs_adc_priv {
++	struct mxs_irq_data adc_err_irq_data;
++	struct mxs_irq_data dac_err_irq_data;
++	int dma_adc_err_irq;
++	int dma_dac_err_irq;
++	int hp_short_irq;
++	void __iomem *audioin_base;
++	void __iomem *audioout_base;
++	struct device *dev;
++	u32 fifo_underflow_out;
++	u32 fifo_overflow_out;
++	u32 fifo_underflow_in;
++	u32 fifo_overflow_in;
++	u32 unknown_error;
++};
++
+ int mxs_adc_pcm_platform_register(struct device *dev);
+ void mxs_adc_pcm_platform_unregister(struct device *dev);
+ 

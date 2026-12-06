@@ -13,3 +13,6 @@
 *.rej
 *~
 *.pyc
+
+# WiFi credentials (not in version control)
+board/chumby/rootfs-overlay/etc/wpa_supplicant/wpa_supplicant.conf

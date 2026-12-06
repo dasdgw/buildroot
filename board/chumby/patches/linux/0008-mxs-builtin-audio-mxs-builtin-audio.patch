@@ -1,0 +1,28 @@
+From 5fa7fd4fd3553555d02afec27a4ad4c262d51e6f Mon Sep 17 00:00:00 2001
+From: "Michal Ulianko michal.ulianko@gmail.com" <michal.ulianko@gmail.com>
+Date: Fri, 4 Dec 2026 21:27:13 +0100
+Subject: [PATCH 06/15] mxs-builtin-audio: mxs-builtin-audio
+
+Vendored from xaelsouth/buildroot branch feature/imx23,
+board/freescale/common/patches/linux/6.6.143/0006-mxs-builtin-audio.patch.
+Part of the mxs-builtin-audio series for the i.MX233 built-in codec.
+
+Signed-off-by: Michal Ulianko <michal.ulianko@gmail.com>
+---
+ arch/arm/configs/mxs_defconfig | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/arch/arm/configs/mxs_defconfig b/arch/arm/configs/mxs_defconfig
+index feb38a94c..d689922b9 100644
+--- a/arch/arm/configs/mxs_defconfig
++++ b/arch/arm/configs/mxs_defconfig
+@@ -172,3 +172,9 @@ CONFIG_PROVE_LOCKING=y
+ CONFIG_BLK_DEV_IO_TRACE=y
+ CONFIG_STRICT_DEVMEM=y
+ CONFIG_DEBUG_USER=y
++CONFIG_SND_SIMPLE_CARD=y
++CONFIG_SND_SOC=y
++CONFIG_SND_SOC_MXS_BUILTIN_CODEC=y
++CONFIG_SND_SOC_GENERIC_DMAENGINE_PCM=y
++CONFIG_SND_MXS_SOC=y
++CONFIG_SND_MXS_SOC_BUILTIN=y

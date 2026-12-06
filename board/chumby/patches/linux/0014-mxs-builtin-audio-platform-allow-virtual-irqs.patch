@@ -1,0 +1,28 @@
+From 0a4ef17c2d1de22a55113a8083884f946474d44d Mon Sep 17 00:00:00 2001
+From: "xael.south xael.south@yandex.com" <xael.south@yandex.com>
+Date: Fri, 4 Dec 2026 21:27:15 +0100
+Subject: [PATCH 12/15] mxs-builtin-audio: platform-allow-virtual-irqs
+
+Vendored from xaelsouth/buildroot branch feature/imx23,
+board/freescale/common/patches/linux/6.6.143/0016-platform-allow-virtual-irqs.patch.
+Part of the mxs-builtin-audio series for the i.MX233 built-in codec.
+
+Signed-off-by: xael.south <xael.south@yandex.com>
+---
+ drivers/base/platform.c | 3 +--
+ 1 file changed, 1 insertion(+), 2 deletions(-)
+
+diff --git a/drivers/base/platform.c b/drivers/base/platform.c
+index 1cc9a876b..abab7dffa 100644
+--- a/drivers/base/platform.c
++++ b/drivers/base/platform.c
+@@ -447,8 +447,7 @@ static int __platform_get_irq_byname(struct platform_device *dev,
+ 
+ 	r = platform_get_resource_byname(dev, IORESOURCE_IRQ, name);
+ 	if (r) {
+-		if (WARN(!r->start, "0 is an invalid IRQ number\n"))
+-			return -EINVAL;
++		WARN(!r->start, "0 might be an invalid IRQ number\n");
+ 		return r->start;
+ 	}
+ 

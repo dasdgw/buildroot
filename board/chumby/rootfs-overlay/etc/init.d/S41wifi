@@ -1,0 +1,72 @@
+#!/bin/sh
+#
+# Bring up WiFi on wlan0: wpa_supplicant against the stored configuration,
+# then DHCP. Association is automatic on every boot — the A/B update
+# mechanism depends on the device coming back reachable after a reboot
+# into any Slot, with no one touching it.
+#
+# The configuration lives in the rootfs so it survives slot switches;
+# while it still contains the CHANGEME placeholders this script skips
+# association and logs why.
+
+WIFI_IF=wlan0
+WPA_CONF=/etc/wpa_supplicant/wpa_supplicant.conf
+
+start_wifi() {
+    # The RT2573 (148f:2573) hangs off a USB hub; wait for the kernel to
+    # enumerate it and auto-load rt73usb, which pulls rt73.bin from
+    # /lib/firmware (already part of the rootfs image).
+    i=0
+    while [ "$i" -lt 60 ]; do
+        [ -d "/sys/class/net/$WIFI_IF" ] && break
+        i=$((i+1))
+        sleep 1
+    done
+    if [ ! -d "/sys/class/net/$WIFI_IF" ]; then
+        echo "wifi: $WIFI_IF did not appear; skipping"
+        return 1
+    fi
+
+    wpa_supplicant -B -i $WIFI_IF -c $WPA_CONF || {
+        echo "wifi: wpa_supplicant failed to start"
+        return 1
+    }
+    # Retry for up to ~60 s: association can take ~20 s after USB
+    # enumeration, and the short default retry window loses that race
+    # (ticket 17) — udhcpc then exits and the board stays unreachable.
+    udhcpc -b -i $WIFI_IF -t 20 -T 3 && echo "wifi: DHCP client running on $WIFI_IF"
+}
+
+case "$1" in
+  start)
+    if [ ! -f "$WPA_CONF" ]; then
+        echo "wifi: $WPA_CONF not found (copy .example and provision); skipping"
+        exit 0
+    elif grep -v '^[[:space:]]*#' "$WPA_CONF" | grep -q CHANGEME; then
+        # Match placeholders only on real config lines — the file's header
+        # comments mention CHANGEME too, and a naive grep would skip
+        # association forever even after provisioning.
+        echo "wifi: $WPA_CONF still has CHANGEME placeholders; skipping"
+        exit 0
+    fi
+    printf "Starting wifi (background): "
+    # Backgrounded so a missing or slow WiFi dongle never delays the rest
+    # of boot (same pattern as S40network).
+    ( start_wifi ) &
+    echo ""
+    ;;
+  stop)
+    udhcpc -r -i $WIFI_IF 2>/dev/null
+    killall wpa_supplicant 2>/dev/null
+    ;;
+  restart|reload)
+    "$0" stop
+    "$0" start
+    ;;
+  *)
+    echo "Usage: $0 {start|stop|restart}"
+    exit 1
+    ;;
+esac
+
+exit $?

@@ -1,0 +1,49 @@
+#!/bin/sh
+#
+# Slot confirmation: after a successful boot, clear the unconfirmed-boot
+# marker in u-boot's environment so the device stops counting boot attempts
+# and stays on the current Slot.
+#
+# rcS runs this after S41wifi has been *launched* (association itself
+# happens in the background), so reaching this script proves: kernel
+# loaded, rootfs mounted, init ran to this point. It does NOT prove network
+# reachability — the update script verifies that desk-side by probing over
+# SSH after the reboot. If we get this far, the Slot booted.
+
+# rcK runs every S?? script with 'stop' during shutdown; only act when
+# starting, or a reboot triggered by an update would clear the
+# unconfirmed marker before u-boot ever counts attempts.
+case "$1" in
+    start) ;;
+    *) exit 0 ;;
+esac
+
+SLOT_CONFIRM_MARKER=/run/slot-confirmed
+
+# Read the slot identity from bootargs (set by u-boot's ab_slot_select)
+SLOT=$(grep -o 'slot=[AB]' /proc/cmdline | cut -d= -f2)
+
+if [ -z "$SLOT" ]; then
+    echo "slot-confirm: no slot= in bootargs; skipping confirmation"
+    exit 0
+fi
+
+# Check if the unconfirmed marker is set
+UNCONFIRMED=$(fw_printenv ab_unconfirmed 2>/dev/null | cut -d= -f2)
+
+if [ "$UNCONFIRMED" != "1" ]; then
+    # Marker not set or not readable; nothing to confirm
+    exit 0
+fi
+
+echo "slot-confirm: confirming Slot $SLOT"
+
+# Clear the unconfirmed marker and reset the attempt counter
+fw_setenv ab_unconfirmed 0
+fw_setenv ab_boot_attempts 0
+
+# Record that we've confirmed this boot
+touch $SLOT_CONFIRM_MARKER
+
+echo "slot-confirm: Slot $SLOT confirmed; fallback window closed"
+exit 0

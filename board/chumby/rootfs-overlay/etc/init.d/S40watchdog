@@ -1,0 +1,37 @@
+#!/bin/sh
+#
+# Start the hardware watchdog daemon.
+#
+# The i.MX23 RTC watchdog (stmp3xxx_rtc_wdt) resets the SoC when nobody
+# pets it. This daemon is the petting mechanism: while Linux is healthy it
+# keeps pinging the WDT, and a hang becomes an automatic reset. Combined
+# with u-boot's One-shot fallback counter, a hung first boot of a new Slot
+# recovers without anyone touching the device.
+#
+# A clean shutdown (SIGTERM) makes the daemon magic-close the WDT, so a
+# normal reboot never trips it. A kill -9 or a hang leaves the WDT running.
+
+WATCHDOG=/sbin/watchdog
+
+case "$1" in
+  start)
+    printf "Starting watchdog: "
+    start-stop-daemon -S -x $WATCHDOG -- -c /etc/watchdog.conf
+    echo ""
+    ;;
+  stop)
+    # SIGTERM lets the daemon close the WDT cleanly (magic close).
+    start-stop-daemon -K -x $WATCHDOG
+    ;;
+  restart|reload)
+    "$0" stop
+    sleep 1
+    "$0" start
+    ;;
+  *)
+    echo "Usage: $0 {start|stop|restart}"
+    exit 1
+    ;;
+esac
+
+exit $?
