@@ -4,9 +4,11 @@
 # marker in u-boot's environment so the device stops counting boot attempts
 # and stays on the current Slot.
 #
-# This runs after network is up (S41wifi) and before the login prompt, so
-# a successful boot means: kernel loaded, rootfs mounted, network reachable.
-# If we get this far, the Slot is proven working.
+# rcS runs this after S41wifi has been *launched* (association itself
+# happens in the background), so reaching this script proves: kernel
+# loaded, rootfs mounted, init ran to this point. It does NOT prove network
+# reachability — the update script verifies that desk-side by probing over
+# SSH after the reboot. If we get this far, the Slot booted.
 
 # rcK runs every S?? script with 'stop' during shutdown; only act when
 # starting, or a reboot triggered by an update would clear the

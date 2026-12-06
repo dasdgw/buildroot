@@ -6,22 +6,26 @@
 # Enforces preconditions, verifies integrity before any switch, and
 # waits for an explicit success signal from the device.
 #
-# Usage: ./update-chumby.sh [rootfs-image] [boot-image] [dtb-image]
+# Usage: ./update-chumby.sh [rootfs-image]
 #
-# Defaults point at the Buildroot output directory.
+# Defaults point at the Buildroot output directory. The rootfs image carries
+# everything a Slot needs, including /boot/zImage and the dtb (u-boot loads
+# them from the rootfs partition — ticket 16), so there is no separate boot
+# image argument.
 
 set -euo pipefail
 
 # Configuration
-DEVICE="root@chumby.local"
+# CHUMBY_DEVICE overrides the target (e.g. root@192.168.0.42) for the case
+# where mDNS doesn't resolve from the desk — the documented static-IP
+# fallback (see board/chumby/README.md).
+DEVICE="${CHUMBY_DEVICE:-root@chumby.local}"
 SSH_OPTS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=5 -o ServerAliveCountMax=3"
 LOCK_FILE="/tmp/chumby-update.lock"
 MAX_REBOOT_WAIT=120  # seconds to wait for device to come back
 
-# Image paths (defaults to Buildroot output)
+# Image path (defaults to Buildroot output)
 ROOTFS_IMAGE="${1:-output/images/rootfs.ext2}"
-BOOT_IMAGE="${2:-output/images/zImage}"
-DTB_IMAGE="${3:-output/images/imx23-chumby.dtb}"
 
 # Colors for output
 RED='\033[0;31m'
@@ -46,13 +50,21 @@ die() {
     exit 1
 }
 
-# Check that images exist
+# Check that the image exists
 check_images() {
-    log_info "Checking images..."
+    log_info "Checking image..."
     [[ -f "$ROOTFS_IMAGE" ]] || die "Rootfs image not found: $ROOTFS_IMAGE"
-    [[ -f "$BOOT_IMAGE" ]] || die "Boot image not found: $BOOT_IMAGE"
-    [[ -f "$DTB_IMAGE" ]] || die "DTB image not found: $DTB_IMAGE"
-    log_info "All images found."
+    log_info "Image found."
+}
+
+# Root partition of a Slot (p4 is the extended-partition container, not a
+# filesystem): A = /dev/mmcblk0p3, B = /dev/mmcblk0p6.
+slot_root_part() {
+    if [[ "$1" == "A" ]]; then
+        echo "/dev/mmcblk0p3"
+    else
+        echo "/dev/mmcblk0p6"
+    fi
 }
 
 # Check device reachability
@@ -99,14 +111,8 @@ check_lock_file() {
 check_target_not_mounted() {
     local inactive_slot="$1"
     log_info "Checking that target rootfs partition is not mounted..."
-    # Partition 3 = Slot A rootfs, Partition 6 = Slot B rootfs
-    # (Partition 4 is the extended-partition container, not a filesystem)
     local target_part
-    if [[ "$inactive_slot" == "A" ]]; then
-        target_part="/dev/mmcblk0p3"
-    else
-        target_part="/dev/mmcblk0p6"
-    fi
+    target_part=$(slot_root_part "$inactive_slot")
     if ssh $SSH_OPTS "$DEVICE" "mount | grep -q '$target_part'" 2>/dev/null; then
         die "Target rootfs partition is mounted: $target_part"
     fi
@@ -131,17 +137,13 @@ remove_lock_file() {
 stream_rootfs() {
     local inactive_slot="$1"
     log_info "Streaming rootfs image to Slot $inactive_slot..."
-    # Partition 3 = Slot A rootfs, Partition 6 = Slot B rootfs
     local target_dev
-    if [[ "$inactive_slot" == "A" ]]; then
-        target_dev="/dev/mmcblk0p3"
-    else
-        target_dev="/dev/mmcblk0p6"
-    fi
+    target_dev=$(slot_root_part "$inactive_slot")
     # Stream via SSH, no staging file. No error hiding: a silent dd
     # failure here once produced a "streamed" message over a broken
     # transfer (ticket 18).
-    cat "$ROOTFS_IMAGE" | ssh $SSH_OPTS "$DEVICE" "dd of=$target_dev bs=1M conv=fsync" \
+    ssh $SSH_OPTS "$DEVICE" "dd of=$target_dev bs=1M conv=fsync" \
+        < "$ROOTFS_IMAGE" \
         || die "Rootfs stream failed (ssh/dd error)"
     log_info "Rootfs image streamed."
 }
@@ -157,11 +159,7 @@ verify_boot_contents() {
     # vfat boot partitions p2/p5 are not in the boot path at all —
     # ticket 16.)
     local root_part
-    if [[ "$inactive_slot" == "A" ]]; then
-        root_part="/dev/mmcblk0p3"
-    else
-        root_part="/dev/mmcblk0p6"
-    fi
+    root_part=$(slot_root_part "$inactive_slot")
     ssh $SSH_OPTS "$DEVICE" "
         mkdir -p /tmp/boot-check
         mount $root_part /tmp/boot-check
@@ -184,18 +182,14 @@ verify_rootfs() {
     # syntax error: single quotes are not valid inside arithmetic
     # expansion, so the substitution always failed and verification
     # always died with an empty remote hash)
-    local remote_sha target_part_num img_mb
-    if [[ "$inactive_slot" == "A" ]]; then
-        target_part_num=3
-    else
-        target_part_num=6
-    fi
+    local remote_sha root_part img_mb
+    root_part=$(slot_root_part "$inactive_slot")
     # Hash exactly as many bytes as the image is big: the partition is
     # 512 MB but the image is 200 MB, so hashing the whole partition
     # could never match the local file (ticket 18). EXT2_SIZE is
     # 1 MiB-aligned, so integer division is exact.
     img_mb=$(( $(stat -c %s "$ROOTFS_IMAGE") / 1048576 ))
-    remote_sha=$(ssh $SSH_OPTS "$DEVICE" "dd if=/dev/mmcblk0p${target_part_num} bs=1M count=${img_mb} 2>/dev/null | sha256sum | cut -d' ' -f1") || true
+    remote_sha=$(ssh $SSH_OPTS "$DEVICE" "dd if=$root_part bs=1M count=${img_mb} 2>/dev/null | sha256sum | cut -d' ' -f1") || true
     if [[ "$local_sha" != "$remote_sha" ]]; then
         die "Rootfs image verification failed: local=$local_sha remote=$remote_sha"
     fi
@@ -253,8 +247,6 @@ main() {
     log_info "Starting Chumby A/B update..."
     log_info "Device: $DEVICE"
     log_info "Rootfs image: $ROOTFS_IMAGE"
-    log_info "Boot image: $BOOT_IMAGE"
-    log_info "DTB image: $DTB_IMAGE"
     echo
 
     check_images

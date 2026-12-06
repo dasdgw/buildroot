@@ -119,7 +119,13 @@ total_sectors=$(( $(stat -c %s "$IMG") / 512 ))
 logical=()
 first_ebr=$P4_LBA
 ebr=$first_ebr
+guard=0
 while [ "$ebr" -lt "$total_sectors" ]; do
+	guard=$((guard + 1))
+	# A malformed chain whose link entries point backward would otherwise
+	# spin forever; the real layout needs at most a couple of EBRs.
+	[ "$guard" -le 64 ] ||
+		die "EBR chain does not terminate (malformed extended partition?)"
 	mapfile -t EBR < <(parse_entries $(dump_sector "$ebr"))
 	next=""
 	for ent in "${EBR[@]}"; do

@@ -16,12 +16,10 @@ set -euo pipefail
 TEST_DIR=$(mktemp -d)
 trap "rm -rf $TEST_DIR" EXIT
 
-# Create fake images. Every test passes these paths explicitly to
+# Create a fake image. Every test passes this path explicitly to
 # update-chumby.sh, so the tests neither depend on the caller's cwd nor
 # on a built output/ tree existing (ticket 21).
 touch "$TEST_DIR/rootfs.ext2"
-touch "$TEST_DIR/zImage"
-touch "$TEST_DIR/imx23-chumby.dtb"
 
 # Create shim directory
 SHIM_DIR="$TEST_DIR/shims"
@@ -55,7 +53,7 @@ test_device_unreachable() {
     create_shim "ssh" 1
     export PATH="$SHIM_DIR:$PATH"
     out=$("$TEST_DIR/update-chumby.sh" \
-        "$TEST_DIR/rootfs.ext2" "$TEST_DIR/zImage" "$TEST_DIR/imx23-chumby.dtb" 2>&1 || true)
+        "$TEST_DIR/rootfs.ext2" 2>&1 || true)
     if echo "$out" | grep -q "not reachable"; then
         echo "  PASS"
     else
@@ -81,7 +79,7 @@ EOF
     chmod +x "$SHIM_DIR/ssh"
     export PATH="$SHIM_DIR:$PATH"
     out=$("$TEST_DIR/update-chumby.sh" \
-        "$TEST_DIR/rootfs.ext2" "$TEST_DIR/zImage" "$TEST_DIR/imx23-chumby.dtb" 2>&1 || true)
+        "$TEST_DIR/rootfs.ext2" 2>&1 || true)
     if echo "$out" | grep -q "Could not read slot"; then
         echo "  PASS"
     else
@@ -109,7 +107,7 @@ EOF
     chmod +x "$SHIM_DIR/ssh"
     export PATH="$SHIM_DIR:$PATH"
     out=$("$TEST_DIR/update-chumby.sh" \
-        "$TEST_DIR/rootfs.ext2" "$TEST_DIR/zImage" "$TEST_DIR/imx23-chumby.dtb" 2>&1 || true)
+        "$TEST_DIR/rootfs.ext2" 2>&1 || true)
     if echo "$out" | grep -q "Lock file exists"; then
         echo "  PASS"
     else
@@ -138,7 +136,7 @@ EOF
     chmod +x "$SHIM_DIR/ssh"
     export PATH="$SHIM_DIR:$PATH"
     out=$("$TEST_DIR/update-chumby.sh" \
-        "$TEST_DIR/rootfs.ext2" "$TEST_DIR/zImage" "$TEST_DIR/imx23-chumby.dtb" 2>&1 || true)
+        "$TEST_DIR/rootfs.ext2" 2>&1 || true)
     if echo "$out" | grep -q "is mounted"; then
         echo "  PASS"
     else
@@ -208,7 +206,7 @@ EOF
     export PATH="$SHIM_DIR:$PATH"
     export SHIM_MARKER_DIR="$TEST_DIR" EXPECTED_SHA="$expected_sha"
     out=$("$TEST_DIR/update-chumby.sh" \
-        "$TEST_DIR/rootfs.ext2" "$TEST_DIR/zImage" "$TEST_DIR/imx23-chumby.dtb" 2>&1 || true)
+        "$TEST_DIR/rootfs.ext2" 2>&1 || true)
     if echo "$out" | grep -q "Update complete"; then
         echo "  PASS"
     else
