@@ -6,7 +6,7 @@ them) work from the very first update cycle without manual intervention.
 
 **Blocked by:** none
 
-**Status:** fix reworked to the standard envimage mechanism; hardware verification pending next flash
+**Status:** resolved (hardware-verified 2026-12-06, session 3 on freshly flashed card)
 
 **Fix attempt 1 (bdcd6175df):** `post-image.sh` staged a valid *empty* u-boot
 env at 0x40000 via host `mkenvimage`. Hardware testing disproved its premise:
@@ -33,8 +33,8 @@ boards like ci20/hsdk use:
 
 Desk-side verified: generated image is CRC-valid (`crc32` over `data[4:]`,
 stored LE at region start), carries all 23 compiled-in defaults; extracted
-defaults match the device's own `fw_printenv`. Remaining: flash the rebuilt
-image and run the verification checklist below.
+defaults match the device's own `fw_printenv`. Hardware verification:
+see below.
 
 ## Finding (2026-12-06, cycle-2 rerun on a freshly flashed card)
 
@@ -98,13 +98,25 @@ Cycle then re-run successfully (tickets 11/15/16/17/18 verified).
 Alternative considered: an init-script first-boot fixup — rejected, since
 Linux cannot run `saveenv`; only u-boot itself can write the env reliably.
 
-## Verification (pending fix)
+## Verification — PASS (2026-12-06, session 3)
 
-- [ ] Fresh flash of rebuilt image: first boot shows no `bad CRC` warning
-      and the 3-second countdown appears (saved env carries `bootdelay`).
-- [ ] u-boot env holds the full default set incl. `bootcmd` (`printenv`).
-- [ ] `fw_printenv` from Linux reads the A/B bootcmd (not generic defaults).
-- [ ] Full update cycle A→B from the desk with zero manual steps.
+Fresh flash of the rebuilt image (commit 567f0e72a7); serial capture
+`/tmp/chumby-serial3.log`, cycle log `/tmp/chumby-cycle3.log`:
+
+- [x] First boot: `Loading Environment from MMC... OK` — no bad-CRC warning;
+      the 3-second countdown appeared (`Hit any key to stop autoboot: 3`)
+      and the saved bootcmd ran.
+- [x] u-boot env holds the full default set incl. `bootcmd`.
+- [x] `fw_printenv` from Linux reads the A/B bootcmd (not generic defaults).
+- [x] Full update cycle A→B (`update-chumby.sh`, zero manual steps): image
+      streamed and verified, target switched, rebooted into Slot B
+      (`slot=B` in bootargs), `slot-confirm: confirming Slot B` ran, and
+      afterwards `ab_boot_target=B ab_unconfirmed=0 ab_boot_attempts=0`
+      with `bootcmd` still intact — the original brick mode did not occur.
+
+Notes: the saved env round-trips without the empty `bootargs=` variable
+(u-boot's export drops empty values; harmless — `mmcargs` sets it at every
+boot) and gains `ver` (u-boot sets it on every boot, `common/main.c`).
 
 Source: cycle-2 rerun session 2026-12-06; serial capture
 `/tmp/chumby-serial.log`; `mx23_chumby.h` EXTRA_ENV_SETTINGS.
