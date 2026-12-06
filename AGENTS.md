@@ -8,6 +8,10 @@ This is a fork of Buildroot for the Chumby Falcon. Build with `chumby_defconfig`
 
 Building, serial/ssh access to the device, power-cycling: see `board/chumby/HARDWARE.md`. Read it before rebuilding or touching hardware.
 
+### Handoffs
+
+Session handoffs go in `.scratch/handoffs/` (naming and rules in its README), not `/tmp`.
+
 ## Agent skills
 
 ### Issue tracker
