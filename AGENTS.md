@@ -4,6 +4,10 @@
 
 This is a fork of Buildroot for the Chumby Falcon. Build with `chumby_defconfig`.
 
+### Build & hardware access
+
+Building, serial/ssh access to the device, power-cycling: see `board/chumby/HARDWARE.md`. Read it before rebuilding or touching hardware.
+
 ## Agent skills
 
 ### Issue tracker

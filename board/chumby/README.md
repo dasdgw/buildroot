@@ -1,5 +1,7 @@
 # board/chumby — Chumby One (Falconwing) support
 
+Building and reaching the physical device: see `HARDWARE.md`.
+
 ## Addressing the device
 
 The canonical address is `chumby.local` (avahi/mDNS; hostname set by
