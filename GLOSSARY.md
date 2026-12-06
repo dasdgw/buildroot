@@ -22,7 +22,7 @@ _Avoid_: rollback (implies a full RAUC-style policy), retry
 
 **Slot confirmation**:
 The step by which the booted Linux clears the unconfirmed-boot marker
-(`fw_setenv boot_unconfirmed=0`), proving the new slot works and ending the
+(`fw_setenv ab_unconfirmed=0`), proving the new slot works and ending the
 fallback window.
 _Avoid_: activation ack, boot ack
 
