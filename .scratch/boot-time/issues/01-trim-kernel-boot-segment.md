@@ -8,7 +8,7 @@ also in budget, so a couple of checklist items below are u-boot-side.
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
 
 **Context:** rcS-side delays are already handled (wait-delay reduced to
 3 s, `ifup` backgrounded — commits f617382402, 15b6e0a009). The
