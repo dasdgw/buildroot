@@ -7,7 +7,7 @@ buttons.
 
 **Blocked by:** None (independent of ticket 01, which is complete)
 
-**Status:** ready-for-human
+**Status:** resolved
 
 **Context:** Fully traced during ticket 01 (see its Results section).
 The WARN is a false positive — the touchscreen works, the IRQs register
@@ -168,3 +168,10 @@ Device-side verification (2026-12-06, hardware, via SSH + update-chumby.sh):
 
 Note: `update-chumby.sh` moved the device from Slot B to Slot A; Slot B
 still holds the previous (ticket-01) kernel as the fallback.
+
+### Maintainer sign-off (2026-12-06)
+
+- Patch 0019 approved; keep it in the local tree.
+- The dmesg evidence on the booted system is accepted in place of a
+  timestamped serial capture for the last acceptance criterion.
+- Ticket resolved.
