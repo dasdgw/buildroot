@@ -5,8 +5,8 @@ detect the device coming back without manual intervention.
 
 **Blocked by:** none
 
-**Status:** fix committed (SSH_OPTS bounds every probe); hardware
-verification pending next cycle
+**Status:** resolved (fix committed e064f1a5e5; hardware-verified
+2026-12-06 on cycle 4)
 
 ## Finding (2026-12-06)
 
@@ -40,3 +40,10 @@ so every probe fails within ~15 s instead of hanging.
 
 Pending: a cycle where the board reboots must show
 `Device is back online.` within ~60 s without manual intervention.
+
+**Verified 2026-12-06 (cycle 4, A → B):** full scripted update cycle
+with the fixed SSH_OPTS. After `Reboot triggered.`, the wait loop
+printed `Device is back online.` in ~50 s with zero manual
+intervention and no hung ssh process. Post-reboot: slot=B,
+`ab_unconfirmed=0`, `ab_boot_attempts=0`, WiFi up, watchdog petting.
+Log: `/tmp/cycle4.log`.
