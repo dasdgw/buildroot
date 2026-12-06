@@ -17,11 +17,10 @@ kernel segment. Measure before cutting: capture a full power-on serial
 log and split the timeline into u-boot / kernel / rcS segments.
 
 - [x] Capture power-on-to-login serial log; record segment timings
-      (u-boot / kernel / rcS) — **partially done**: kernel segment
-      measured via dmesg across two boots (see Results); a cold power-on
-      capture (u-boot segment) still needs the serial port — the desk
-      `screen` session on `/dev/ttyUSB0` was attached during this work.
-      Not a blocker: everything else is measured and shipped.
+      (u-boot / kernel / rcS) — **done**: three timestamped serial
+      captures over `/dev/ttyUSB0` (SSH-triggered reboots; the u-boot
+      path is identical to a power-on reset on this board). Full
+      breakdown in Results below.
 - [x] `dmesg | grep -iE "defer|timeout"` on device — **no deferred
       probes found**. Timestamp-diff instead surfaced two real items:
       a ~0.27 s unexplained gap (console enabled → SCSI init) and a
@@ -62,7 +61,7 @@ recording that finding is a valid outcome — don't chase speculative cuts.
 **Not in scope:** WiFi bind at ~13 s and `crng init done` at 80 s happen
 after login is available and do not block anything — do not chase those.
 
-## Results (2026-12-06, SSH + dmesg; no cold-boot serial capture)
+## Results (2026-12-06, SSH + dmesg + serial captures)
 
 ### Measurements
 
@@ -74,16 +73,47 @@ Kernel segment (kernel start → `Run /sbin/init`), from dmesg timestamps:
 | after (Slot A) | 6.6.143, netconsole out | 2.79 s |
 
 The ticket's "~4.7 s" figure did not reproduce on either boot — the
-measured kernel segment is 2.8–3.3 s. The 4.7 s may have included the
-u-boot segment or console-flush tail; a cold power-on serial capture
-would settle it (still open, needs the serial port).
+measured kernel segment is 2.8–3.3 s.
 
-Wall-clock wins shipped:
+### Serial capture: the u-boot segment and the real headline
 
+Timestamped serial captures (three reboots) split the power-on → kernel
+segment:
+
+| Stage | XZ kernel | LZO kernel |
+| ----- | --------- | ---------- |
+| reset → u-boot banner | ~21 ms | ~21 ms |
+| u-boot init + net probe + countdown (delay=1) | ~1.3 s | ~1.3 s |
+| zImage ext4load from SD | 1.47 s (4.27 MB @ 2.8 MiB/s) | 2.18 s (6.63 MB @ 2.9 MiB/s) |
+| dtb load | 0.17 s | 0.17 s |
+| **"Starting kernel" → first kernel output** | **5.77 s** | **0.94 s** |
+
+**The headline finding: XZ decompression costs ~5.8 s of every boot** —
+more than double the entire kernel runtime segment. The 4.27 MB zImage
+decompresses to an 11.6 MB Image on a 454 MHz ARM926EJ-S with the
+decompressor's cache-less early-boot path; the kernel's XZ decoder is
+~5× faster than busybox xz on this CPU (28 s for the same data), but
+still seconds. This is why the ticket's "~4.7 s" figure may have looked
+small: it likely measured kernel runtime only, not the decompression
+tail.
+
+### Wins shipped
+
+- **Kernel compression XZ → LZO** (`CONFIG_KERNEL_LZO` in
+  `board/chumby/chumby.kernel.config` + `BR2_LINUX_KERNEL_LZO` in
+  `configs/chumby_defconfig`): decompression 5.77 s → 0.94 s. The larger
+  image (6.63 MB vs 4.27 MB) costs +0.71 s of SD read time at 2.9 MiB/s —
+  **net ~4.1 s saved**. Deployed to Slot B, rebooted, verified: no new
+  dmesg warnings, getty up, touchscreen/buttons/rotary registered,
+  `run-tests.sh` passes.
 - **u-boot countdown 3 s → 1 s** (~2 s saved; runtime `fw_setenv` on the
   live device + source fix in the u-boot fork)
 - **netconsole dropped** (small: init + console registration only, as
   predicted — but it also removes a boot-time network dependency surface)
+
+Cumulative effect on power-on → `Run /sbin/init`: roughly **12.7 s →
+7.6 s** (original XZ+delay-3 config vs LZO+delay-1), i.e. ~5 s off the
+wall-clock boot.
 
 ### Findings not acted on (need maintainer decisions)
 
@@ -114,13 +144,16 @@ Wall-clock wins shipped:
   bump `BR2_TARGET_UBOOT_CUSTOM_REPO_VERSION` in `chumby_defconfig` —
   until then a full card reflash resets bootdelay to 3 (genimage stages
   `uboot-env.bin` from compiled-in defaults).
-- Cold power-on serial capture to split the u-boot segment (needs the
-  `screen` session on `/dev/ttyUSB0` detached, or a hands-on power cycle).
 - Decide on the `mxs_lradc_ts` WARN fix (finding 1 above).
+- Optional: the residual 0.94 s LZO gap (vs ~0.1–0.2 s expected for LZO
+decompression alone) may hide a fixed early-boot cost — ftrace/bootgraph
+would attribute it, but the cheap wins are exhausted; low priority.
 
 ### Deployment note
 
-The new rootfs (netconsole-free kernel) is live on **Slot A**; Slot B
-still carries the previous kernel as fallback. `update-chumby.sh` hash-
-verified the image before switching; `ab_unconfirmed=0` confirms Slot A
-booted clean.
+- **Slot B**: LZO kernel, netconsole-free — live and confirmed.
+- **Slot A**: previous XZ kernel, netconsole-free — fallback. The next
+  `update-chumby.sh` run will write Slot A and flip back, syncing both
+  slots to LZO.
+- `update-chumby.sh` hash-verified the image before switching; slot
+  confirmation cleared (`ab_unconfirmed=0`).
