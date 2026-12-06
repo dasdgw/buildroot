@@ -6,7 +6,7 @@ over WiFi after every reboot.
 
 **Blocked by:** none
 
-**Status:** resolved (hardware verification pending next flash)
+**Status:** resolved (hardware-verified 2026-12-06, cycle-2 rerun on freshly flashed card)
 
 ## Finding (2026-12-05)
 

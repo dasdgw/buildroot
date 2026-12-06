@@ -6,7 +6,7 @@ and the dtb through a mounted vfat.
 
 **Blocked by:** none
 
-**Status:** fix committed (kernel config); rebuild + hardware verification pending
+**Status:** resolved (hardware-verified 2026-12-06, cycle-2 rerun on freshly flashed card)
 
 ## Finding (2026-12-06)
 

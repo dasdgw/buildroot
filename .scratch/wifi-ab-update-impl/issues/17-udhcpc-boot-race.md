@@ -6,7 +6,7 @@ see the S41wifi header comment).
 
 **Blocked by:** none
 
-**Status:** fix committed; hardware verification pending (cycle 2)
+**Status:** resolved (hardware-verified 2026-12-06, cycle-2 rerun on freshly flashed card)
 
 ## Finding (2026-12-06)
 
