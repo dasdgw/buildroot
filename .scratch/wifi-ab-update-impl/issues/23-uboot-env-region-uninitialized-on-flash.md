@@ -6,8 +6,16 @@ them) work from the very first update cycle without manual intervention.
 
 **Blocked by:** none
 
-**Status:** needs-triage (fix proposed below; recovery of the affected card
-already performed via serial)
+**Status:** fix committed (bdcd6175df); hardware verification pending next flash
+
+**Fix (2026-12-06):** `post-image.sh` stages a valid empty u-boot env at
+0x40000 via host `mkenvimage` (enabled `BR2_PACKAGE_HOST_UBOOT_TOOLS`);
+`check-image-layout.sh` verifies the region against a freshly generated
+env image, so a regression fails the build. Desk-side verified: CRC
+matches u-boot's check (`crc32` over `data[4:]`, stored LE at region
+start — confirmed against this tree's `env_t` and the device's own
+`saveenv` output); zeroed region fails the gate. Remaining: flash the
+rebuilt image and run the verification checklist below.
 
 ## Finding (2026-12-06, cycle-2 rerun on a freshly flashed card)
 
