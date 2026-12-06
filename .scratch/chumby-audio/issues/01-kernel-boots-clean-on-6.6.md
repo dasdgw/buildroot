@@ -1,5 +1,7 @@
 # 01: Kernel boots clean on 6.6.y
 
+Status: resolved - landed in 093d9b166e (kernel 5.16.3 -> 6.6.143)
+
 **What to build:** The Chumby One boots the bumped 6.6.y kernel to a login
 prompt with no regressions: serial console, LCD panel, touchscreen, SD-card
 boot, USB host with the Ralink WiFi dongle, and kexec all re-verified on

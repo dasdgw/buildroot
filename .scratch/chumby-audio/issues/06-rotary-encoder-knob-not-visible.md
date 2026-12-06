@@ -1,5 +1,7 @@
 # 06: Rotary encoder (volume knob) not visible to Linux — no driver binds the TIMROT pins
 
+Status: resolved - landed in d321ecaa2f (rotary-encoder knob bound)
+
 **What to build:** Turning the Chumby One's volume knob produces input
 events on the running system — a rotary-encoder input device appears and
 rotation registers as relative axis events.

@@ -1,5 +1,7 @@
 # 05: LRADC touchscreen driver not enabled — no touch input on any kernel
 
+Status: resolved - landed in 66bae27b5c (mxs-lradc touchscreen enabled); boot-time ticket 02 fixed its WARN, hardware-verified 2026-12-06
+
 **What to build:** The Chumby One's resistive touchscreen produces input
 events on the running system — an input device appears and taps register as
 touch events.

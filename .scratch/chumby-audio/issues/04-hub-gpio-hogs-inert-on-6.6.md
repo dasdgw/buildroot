@@ -1,5 +1,7 @@
 # 04: hub pwr/nreset (and LCD reset) hogs are inert on 6.6
 
+Status: resolved - landed in 94181f413d (hub nreset / LCD reset via gpio hogs)
+
 **What to build:** The GPIO hogs that the Chumby device tree intends to hold
 the USB hub power/enable lines and the LCD reset in a known state actually
 take effect on 6.6.y — or, if the intended state turns out to be wrong for the

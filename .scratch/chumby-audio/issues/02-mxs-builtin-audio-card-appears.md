@@ -1,5 +1,7 @@
 # 02: mxs-builtin-audio card appears on the device
 
+Status: resolved - landed in f1b1b89eeb (mxs-builtin-audio card enabled)
+
 **What to build:** The adopted mxs-builtin-audio driver series (plus its hard
 dependencies only) runs on the device, the Chumby device tree is reconciled
 with the driver's expected bindings, and the ALSA card registers: the device

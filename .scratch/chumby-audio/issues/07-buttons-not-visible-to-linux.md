@@ -1,5 +1,7 @@
 # 07: Front buttons not visible to Linux — no driver binds the button GPIOs
 
+Status: resolved - landed in 7a5c11924a + b898630f08 (gpio-keys front buttons)
+
 **What to build:** The Chumby One's physical buttons produce input events
 on the running system — a gpio-keys input device appears and pressing a
 button registers as a key event.

@@ -1,4 +1,6 @@
 # Handoff: Ticket 03 — audible speaker playback (amp enable)
+> **Superseded:** ticket 03 is complete (commit 7e08b3c75f, amp enable
+> via gpio hog). This handoff is kept only as historical context.
 
 State: branch `chumby-audio`, HEAD `f1b1b89eeb` (ticket 02 committed).
 Ticket 03 file: `.scratch/chumby-audio/issues/03-audible-speaker-playback.md` (`Status: claimed`).

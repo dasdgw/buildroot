@@ -1,5 +1,7 @@
 # 03: Audible speaker playback
 
+Status: resolved - landed in 7e08b3c75f (speaker amp enable via gpio hog)
+
 **What to build:** Playing a WAV file with the ALSA tools already in the
 rootfs produces audible sound from the Chumby One's speaker — the spec's
 definition of done. The speaker amplifier enable line (GPIO0.8, active-low)

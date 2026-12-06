@@ -1,6 +1,6 @@
 # Spec: audio on the Chumby One (Falconwing)
 
-Status: ready-for-agent
+Status: resolved (all seven implementation tickets landed; see issues/)
 
 ## Problem Statement
 

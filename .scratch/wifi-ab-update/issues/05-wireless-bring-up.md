@@ -1,7 +1,7 @@
 # 05 — Wireless bring-up prerequisite
 
 Type: task
-Status: open
+Status: resolved
 
 ## Question
 
@@ -61,3 +61,11 @@ cable and no card swap.
 - Caveat for the spec: device has **64M RAM** (dmesg). wpa_supplicant +
   dropbear + avahi should fit, but memory headroom is worth watching; avahi
   is the first thing to drop if it gets tight.
+
+## Answer
+
+Resolved by the `wifi-ab-update-impl` effort. The acceptance drill
+(`.scratch/wifi-ab-update-impl/issues/06-acceptance-drill.md`) records
+WiFi + SSH from the desk as PASS: cold boot -> automatic WiFi association
+(RT5370 via rt2800usb, udhcpc) -> `ssh root@chumby.local` from the dev
+machine. All five checklist items above are covered by that work.
